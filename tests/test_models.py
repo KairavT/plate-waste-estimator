@@ -1,13 +1,13 @@
-"""The adapting model against answers worked out another way."""
+"""The adapting models against answers worked out another way."""
 
 import numpy as np
 import pytest
 import torch
 
-from plate_waste_estimator.adapt import Closed, crps
+from plate_waste_estimator.adapt import Closed, Reader, crps
 
 
-@pytest.fixture(params=[Closed])
+@pytest.fixture(params=[Closed, Reader])
 def model(request):
     torch.manual_seed(0)
     return request.param(features=6, size=4).eval()
