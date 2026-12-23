@@ -4,7 +4,9 @@ import numpy as np
 import pytest
 import torch
 
-from plate_waste_estimator.adapt import Closed, Reader, crps
+from plate_waste_estimator.adapt import UNIT, Closed, Reader, crps
+from plate_waste_estimator.features import GRID, halve
+from plate_waste_estimator.learn import exercise
 
 
 @pytest.fixture(params=[Closed, Reader])
@@ -102,3 +104,55 @@ def test_crps_matches_a_simulation():
     expected = np.abs(draws[0] - 3.1).mean() - 0.5 * np.abs(draws[0] - draws[1]).mean()
     found = crps(torch.tensor(2.0), torch.tensor(0.7), torch.tensor(3.1)).item()
     assert found == pytest.approx(expected, abs=0.005)
+
+
+def test_exercises_never_weigh_a_tray_of_the_day_they_ask_about():
+    days, long = 4, 10
+    label = torch.arange(3 * 40).reshape(3, 40)  # every tray carries its own number
+    patches = label[..., None, None].expand(3, 40, 2, 1).float()
+    rng = torch.Generator().manual_seed(0)
+    counts = set()
+    for _ in range(60):
+        seen, _, new, _ = exercise(patches, torch.ones(3, 40), days, rng, halls=2)
+        counts.add(seen.shape[1])
+        for hall in range(2):
+            weighed = seen[hall, :, 0, 0].long().tolist()
+            asked = new[hall, :, 0, 0].long().tolist()
+            assert len({t // 40 for t in weighed + asked}) == 1
+            assert len({t // long for t in asked}) == 1
+            assert not {t // long for t in weighed} & {t // long for t in asked}
+            assert len(set(weighed)) == len(weighed) and len(set(asked)) == len(asked)
+            assert len(asked) == 6
+    assert {0, 1, 18} <= counts
+
+
+def test_exercises_lean_to_light_and_to_heavy_halls():
+    grams = torch.arange(40.0).repeat(5, 1)
+    patches = torch.zeros(5, 40, 2, 1)
+    rng = torch.Generator().manual_seed(0)
+    spread = []
+    for tilt in (0, 20):
+        means = [exercise(patches, grams, 1, rng, 5, tilt=tilt, scale=0)[3].mean(1) * UNIT
+                 for _ in range(40)]
+        spread.append(torch.cat(means).std().item())
+    assert spread[1] > 3 * spread[0]
+
+
+def test_halving_averages_neighbouring_patches():
+    rows, columns = GRID
+    grid = torch.arange(rows * columns * 3.0).reshape(rows, columns, 3)
+    small = halve(grid.reshape(1, rows * columns, 3))[0].reshape(rows // 2, columns // 2, 3)
+    for r, c in ((0, 0), (4, 7), (rows // 2 - 1, columns // 2 - 1)):
+        assert torch.allclose(small[r, c], grid[2 * r : 2 * r + 2, 2 * c : 2 * c + 2].mean((0, 1)))
+
+
+def test_free_photos_take_the_look_of_a_hall_away():
+    """The same change of light in every photo of a hall must not change the exercise."""
+    patches = torch.randn(3, 40, 5, 6)
+    usual = patches.mean(2)
+    shift = torch.randn(3, 1, 1, 6)
+    one = exercise(patches, torch.ones(3, 40), 4, torch.Generator().manual_seed(5), 2, usual)
+    other = exercise(patches + shift, torch.ones(3, 40), 4, torch.Generator().manual_seed(5), 2,
+                     usual + shift[:, :, 0])
+    for a, b in zip(one, other):
+        assert torch.allclose(a, b, atol=1e-5)
