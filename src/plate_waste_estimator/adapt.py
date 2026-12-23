@@ -1,9 +1,11 @@
-"""A model that learns a new dining hall from a few weighed trays, without any retraining.
+"""Models that learn a new dining hall from a few weighed trays, without any retraining.
 
-It turns a photo into a short description that adds up over its patches, so two plates are
-described by the sum of the two. Grams are a weighted sum of the description. Practice kitchens
-teach the usual weights and how they vary between kitchens, and the weighed trays update them by
-Bayes' rule.
+Both turn a photo into a short description that adds up over its patches, so two plates are
+described by the sum of the two. They differ in how they use the weighed trays:
+
+Closed   grams are a weighted sum of the description. Practice kitchens teach the usual weights and
+         how they vary between kitchens, and the weighed trays update them by Bayes' rule.
+Reader   a small transformer that is shown the weighed trays and the new photo together.
 """
 
 import math
@@ -83,6 +85,43 @@ class Closed(nn.Module):
                 surprise = (self.belief + total) / (self.belief + missed.shape[-1])
         mean = nn.functional.softplus(mean, beta=8)
         return mean, torch.sqrt(surprise * (variance.clamp(min=1e-6) + self.error(mean) ** 2))
+
+    def forward(self, seen, grams, new):
+        return self.adapt(*read(self, seen, grams, new))
+
+
+class Reader(nn.Module):
+    def __init__(self, features=64, size=24, width=96, layers=3, heads=4):
+        super().__init__()
+        self.describe = Describe(features, size)
+        self.usual = nn.Parameter(torch.randn(size) * 0.1)
+        self.seen_in = nn.Sequential(nn.Linear(size + 3, width), nn.GELU(), nn.Linear(width, width))
+        self.new_in = nn.Sequential(nn.Linear(size + 1, width), nn.GELU(), nn.Linear(width, width))
+        layer = nn.TransformerEncoderLayer(
+            width, heads, 2 * width, dropout=0.0, batch_first=True, norm_first=True
+        )
+        self.read = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.start = nn.Parameter(torch.zeros(width))
+        self.out = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 3))
+        nn.init.zeros_(self.out[-1].weight)
+
+    def points(self, patches):
+        return self.describe(patches)
+
+    def adapt(self, seen, grams, new):
+        usual_seen, usual_new = seen @ self.usual, new @ self.usual
+        facts = torch.stack([grams, usual_seen, grams - usual_seen], dim=-1)
+        shown = self.seen_in(torch.cat([seen, facts], dim=-1))
+        asked = self.new_in(torch.cat([new, usual_new.unsqueeze(-1)], dim=-1))
+        start = self.start.expand(*new.shape[:-2], 1, -1)
+        tokens = torch.cat([start, shown, asked], dim=-2)
+        known, total = 1 + seen.shape[-2], tokens.shape[-2]
+        hidden = torch.ones(total, total, dtype=torch.bool, device=new.device)
+        hidden[:, :known] = False  # everyone looks at the weighed trays, nobody at other new photos
+        hidden.fill_diagonal_(False)
+        scale, shift, spread = self.out(self.read(tokens, mask=hidden)[..., known:, :]).unbind(-1)
+        mean = nn.functional.softplus(usual_new * torch.exp(scale) + shift, beta=8)
+        return mean, nn.functional.softplus(spread) * (0.1 + mean) + 0.01
 
     def forward(self, seen, grams, new):
         return self.adapt(*read(self, seen, grams, new))
