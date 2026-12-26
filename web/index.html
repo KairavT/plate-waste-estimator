@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Plate Waste Estimator</title>
+    <meta
+      name="description"
+      content="Photograph returned trays, weigh a few of them, and get the grams of food left on all of them."
+    />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Weigh a few trays, let the camera do the rest</h1>
+      <p class="lead">
+        For dining halls, canteens and hospitals that want to know how much food comes back. Add
+        photos of returned trays, type in what a few of them weigh, and the estimates for the others
+        adjust to your plates, your food and your camera. Your photos stay in this browser.
+      </p>
+    </header>
+
+    <main>
+      <noscript><p class="message">This page needs JavaScript to read the photos.</p></noscript>
+
+      <form class="entry" id="entry" inert>
+        <div class="drop" id="drop">
+          <h2>Your photos</h2>
+          <p class="hint" id="hint">
+            One tray per photo, taken from above, all from about the same height. Up to 60. The first
+            time, the page also downloads the image model, about 30 MB.
+          </p>
+          <label class="button main">
+            <span id="choose">Choose photos</span>
+            <input type="file" id="file" accept="image/*" multiple aria-describedby="hint message" />
+          </label>
+          <span class="or">or drop them here</span>
+          <p id="status" aria-live="polite"></p>
+          <p class="message" id="message" role="alert"></p>
+        </div>
+        <p class="hint">
+          No photos at hand?
+          <button type="button" class="link" id="use-sample">Try the sample</button>
+        </p>
+      </form>
+
+      <section class="result" aria-label="Food left" data-needs-photos hidden>
+        <div class="scale" aria-live="polite">
+          <p id="total"></p>
+          <p id="basis"></p>
+        </div>
+        <p class="hint">
+          Weigh the food, not the plate. The outlined tray is only a suggestion.
+          Each range should hold the true weight about 8 times in 10.
+        </p>
+        <ul id="trays" class="trays"></ul>
+        <button type="button" id="save">Save as CSV</button>
+      </section>
+
+      <section class="finding">
+        <h2>How good are the estimates?</h2>
+        <p>
+          It depends on the place. The model behind this page practised on 200 made-up dining halls
+          and was then tested in two real kitchens. In an Italian canteen, weighing 5 trays was worth
+          weighing 23 without it (likely 16 to 35). On single Indonesian dishes it did worse than a
+          simple model that knew only that kitchen's own dishes.
+        </p>
+        <div class="wide">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Grams off per tray, 5 weighed</th>
+                <th scope="col">Canteen</th>
+                <th scope="col">Indonesian dishes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">This page's model</th>
+                <td>34</td>
+                <td>26</td>
+              </tr>
+              <tr>
+                <th scope="row">Only the kitchen's own trays</th>
+                <td>44</td>
+                <td>22</td>
+              </tr>
+              <tr>
+                <th scope="row">The same guess for every tray</th>
+                <td>54</td>
+                <td>30</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="limits">
+        <h2>Before you rely on it</h2>
+        <ul>
+          <li>Weigh at least 5 trays. Before that, the ranges are too wide to be useful.</li>
+          <li>It is made for leftovers. On trays nobody had eaten from, it lost to simpler methods.</li>
+          <li>Sums over many trays are safer than the estimate for any single one.</li>
+          <li>Keep the camera in the same place. A new place needs new weighings.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Sample photos: <a href="https://doi.org/10.3390/app16115465">FLIC</a>, trays from an Italian
+        canteen, CC BY 4.0, made smaller. Image model:
+        <a href="https://github.com/facebookresearch/dinov2">DINOv2</a>, Apache 2.0, with its weights
+        rounded. It runs on <a href="ort/LICENSE">ONNX Runtime</a>.
+      </p>
+    </footer>
+  </body>
+</html>
