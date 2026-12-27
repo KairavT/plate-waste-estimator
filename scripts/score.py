@@ -5,7 +5,7 @@ canteen-early  the first 11 days of the Italian canteen, used while building
 canteen-late   its last 11 days, looked at once everything was settled
 lefood         the Indonesian dishes, also only at the end
 
-With -full after the name, the same trays before anyone ate from them.
+With -full after the name of a real kitchen, the same trays before anyone ate from them.
 """
 
 import argparse
@@ -21,6 +21,8 @@ from plate_waste_estimator.data import early_days, flic, lefood
 from plate_waste_estimator.trial import Kitchen, describe, draw, forecasts, prepare
 
 TRIED = (0, 1, 2, 3, 5, 8, 12, 20, 30, 50, 80)
+KITCHENS = ["trial"] + [name + state for name in ("canteen-early", "canteen-late", "lefood")
+                       for state in ("", "-full")]
 RESULTS = CACHE.parent.parent / "results"
 REACH = 1.2816  # 8 times in 10 a bell curve stays this many spreads from its middle
 
@@ -123,7 +125,7 @@ def show(table, value="error", form="{:7.1f}"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kitchens", nargs="+")
+    parser.add_argument("kitchens", nargs="+", choices=KITCHENS)
     parser.add_argument("--draws", type=int, default=200)
     options = parser.parse_args()
     torch.set_num_threads(2)

@@ -9,7 +9,7 @@ import argparse
 import numpy as np
 import pandas as pd
 import torch
-from score import RESULTS, Tally, load_halls, load_kitchen, show
+from score import KITCHENS, RESULTS, Tally, load_halls, load_kitchen, show
 from threadpoolctl import threadpool_limits
 from train import load_models
 
@@ -60,7 +60,7 @@ def race(kitchen, models, draws):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kitchens", nargs="+")
+    parser.add_argument("kitchens", nargs="+", choices=KITCHENS)
     parser.add_argument("--draws", type=int, default=100)
     options = parser.parse_args()
     torch.set_num_threads(2)

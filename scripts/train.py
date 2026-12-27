@@ -37,6 +37,8 @@ def main():
     parser.add_argument("--device", default="mps")
     parser.add_argument("--rest", type=float, default=0.5)
     options = parser.parse_args()
+    if not set(options.names) <= set(ALL):
+        parser.error("the models are " + ", ".join(ALL))
     torch.set_num_threads(2)
     (CACHE / "models").mkdir(exist_ok=True)
     grams = torch.as_tensor(np.load(CACHE / "practice_grams.npy"), dtype=torch.float32)

@@ -5,6 +5,7 @@ photos the design of the adapting models was chosen on. The methods that start f
 may start from either kind: the one that never saw a weighed tray, or the one that learned to adapt.
 """
 
+import argparse
 import json
 from itertools import product
 
@@ -60,4 +61,5 @@ def main(draws=16):
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()

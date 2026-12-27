@@ -127,16 +127,23 @@ def lefood(archive):
     print(f"lefood: {count} photos")
 
 
+SETS = {"nutrition5k": nutrition5k, "flic": flic}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sets", nargs="*", default=["nutrition5k", "flic"])
+    parser.add_argument("sets", nargs="*", default=list(SETS))
     parser.add_argument("--at-once", type=int, default=6)
     parser.add_argument("--lefood-zip", type=Path)
     options = parser.parse_args()
+    if not set(options.sets) <= set(SETS):
+        parser.error("the sets are " + " and ".join(SETS) + ", and lefood with --lefood-zip")
     if options.lefood_zip:
+        if not zipfile.is_zipfile(options.lefood_zip):
+            parser.error(f"{options.lefood_zip} is not a zip file")
         return lefood(options.lefood_zip)
     for name in options.sets:
-        jobs = {"nutrition5k": nutrition5k, "flic": flic}[name]()
+        jobs = SETS[name]()
         with ThreadPoolExecutor(options.at_once) as pool:
             saved = sum(pool.map(save, jobs))
         print(f"{name}: {saved} of {len(jobs)} files", flush=True)

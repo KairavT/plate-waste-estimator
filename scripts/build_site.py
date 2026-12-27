@@ -139,8 +139,9 @@ def check(models, count=24):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    options = parser.parse_args()
     models = [model for name, model in load_models().items() if name.startswith("closed")]
-    if parser.parse_args().check:
+    if options.check:
         return check(models)
     WEB.mkdir(exist_ok=True)
     runtime()

@@ -33,13 +33,16 @@ def worth(counts, errors, target):
 
 class Results:
     """Errors by number of weighed trays, as measured and as they would be had other days been
-    guessed: `again` holds `rounds` sets of whole days drawn with replacement."""
+    guessed: `again` holds `rounds` sets of whole days drawn with replacement. With many kitchens in
+    the table, whole kitchens are drawn instead."""
 
     def __init__(self, table, rounds=2000):
         self.grid = curves(table)
         self.counts = self.grid.index.to_numpy()
         table = table.assign(sum=table.error * table.trays)
-        parts = [table.pivot_table(index="day", columns=["method", "weighed"], values=value)
+        many = "kitchen" in table and table.kitchen.nunique() > 1
+        parts = [table.pivot_table(index="kitchen" if many else "day", columns=["method", "weighed"],
+                                   values=value, aggfunc="sum")
                  for value in ("sum", "trays")]
         days = len(parts[0])
         times = np.random.default_rng(0).multinomial(days, np.full(days, 1 / days), rounds)
@@ -94,7 +97,8 @@ NAMES = {"same guess": "Same guess", "no weighing": "No weighing", "one factor":
 
 
 def as_markdown(table, value="error", form="{:.0f}", methods=NAMES):
-    grid = curves(table, value).loc[list(SHOWN)]
+    grid = curves(table, value)
+    grid = grid[grid.index.isin(SHOWN)]
     lines = ["| Trays weighed | " + " | ".join(str(k) for k in grid.index) + " |",
              "|---" * (len(grid) + 1) + "|"]
     for name in methods:
@@ -109,21 +113,28 @@ def main():
     parser.add_argument("kitchens", nargs="+")
     parser.add_argument("--chart", nargs="*", default=[], help="name=title of each panel")
     options = parser.parse_args()
+    charts = dict(part.partition("=")[::2] for part in options.chart)
+    for name in [*options.kitchens, *charts]:
+        if not (RESULTS / f"{name}.csv.gz").exists():
+            parser.error(f"no scores for {name} in results/, scripts/score.py makes them")
+    tables = {name: pd.read_csv(RESULTS / f"{name}.csv.gz") for name in [*options.kitchens, *charts]}
+    for name, table in tables.items():
+        if options.best not in set(table.method):
+            parser.error(f"{options.best} was not scored in {name}")
     for name in options.kitchens:
-        table = pd.read_csv(RESULTS / f"{name}.csv.gz")
+        table = tables[name]
         print(f"\n## {name}\n\n{as_markdown(table)}\n")
         print(as_markdown(table, "inside", "{:.0%}", [options.best]))
         results = Results(table)
-        for weighed in SHOWN:
+        for weighed in results.counts[np.isin(results.counts, SHOWN)]:
             value, low, high = results.headline(options.best, weighed)
             print(f"\n{weighed} weighed are worth {value:.0f} of its own trays ({low:.0f} to {high:.0f})")
             for rival in ("one factor", "fine-tuned", "own trays only", "outlined by hand"):
                 if rival in set(table.method):
                     value, low, high = results.gap(options.best, rival, weighed)
                     print(f"  {value:+6.1f} g closer than {rival} ({low:+.1f} to {high:+.1f})")
-    if options.chart:
-        draw_chart({title: pd.read_csv(RESULTS / f"{name}.csv.gz")
-                    for name, title in (part.split("=") for part in options.chart)}, options.best)
+    if charts:
+        draw_chart({title or name: tables[name] for name, title in charts.items()}, options.best)
 
 
 if __name__ == "__main__":

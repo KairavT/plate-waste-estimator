@@ -4,6 +4,8 @@ Every tray is forecast from trays of other days. No other kitchens are used yet,
 first half of the days is looked at: the second half is kept for the final score.
 """
 
+import argparse
+
 import numpy as np
 from sklearn.linear_model import RidgeCV
 from sklearn.model_selection import GroupKFold
@@ -49,4 +51,5 @@ def main():
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()

@@ -1,5 +1,6 @@
 """Turn the plain Nutrition5k photos into patch features, kept to their main 128 directions."""
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -35,4 +36,5 @@ def main():
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()

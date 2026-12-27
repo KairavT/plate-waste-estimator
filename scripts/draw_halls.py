@@ -1,5 +1,7 @@
 """The picture of made-up halls in the README: one row per hall."""
 
+import argparse
+
 import numpy as np
 from make_kitchens import CACHE, hall
 from PIL import Image, ImageDraw, ImageFont
@@ -34,4 +36,5 @@ def main(seeds=(0, 2, 4)):
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()
