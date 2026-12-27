@@ -12,7 +12,7 @@ A photo shows how much of a tray is covered but not how heavy it is. That depend
 
 1. **Reading a photo.** A frozen DINOv2 (small) describes each part of the photo. Nothing in it is trained here.
 2. **Practice halls.** There is no public set with hundreds of dining halls, so they are made up. Food is cut out of 2,600 weighed [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) plates, partly eaten, and put on drawn plates and trays. Each of the 200 halls has its own menu, camera, light, tableware and clutter, and its own way of being off: the same food can weigh more or less there.
-3. **Learning to adapt.** In each exercise the model gets 0 to 18 weighed trays from a hall and has to guess trays from another day. The exercises lean to halls where trays come back nearly empty or nearly full, and to halls where everything weighs much more or less. An earlier version without that was hopelessly slow to adapt to full trays: it had hardly practised in halls so far from the average. It learns which differences between halls to expect and how far to trust a few weighings. In a new hall, the update is Bayes' rule in closed form: no training.
+3. **Learning to adapt.** In each exercise the model gets 0 to 18 weighed trays from a hall and has to guess trays from another day. The exercises lean to halls where trays come back nearly empty or nearly full, and to halls where everything weighs much more or less. An earlier version without that was hopelessly slow to adapt to full trays: it had hardly practised in halls so far from the average. It learns which differences between halls to expect and how far to trust a few weighings. In a new hall, the update is Bayes' rule in closed form: no training, and a few milliseconds in a browser.
 4. **The look of the room.** Photos are free, so what all photos of a hall have in common is taken off first. That needs nothing weighed. The price is that it also hides how full the trays usually are, so the first estimates, before any weighing, are only good for telling fuller trays from emptier ones.
 5. **Ranges.** Every estimate comes with a range that should hold the true weight 8 times in 10. If the weighed trays surprise the model, all its ranges widen.
 6. **The next tray.** Because the update has a closed form, the model can say which tray would narrow the ranges most before anyone weighs it.
@@ -124,7 +124,7 @@ They hold for leftovers in both kitchens, and are too narrow for full trays. Wit
 | A middle, a light, a heavy one, and so on | 33 | 88 | 28 | 52 |
 | The one that should narrow the ranges most | 32 | 95 | 21 | 45 |
 
-Weighing the tray that should narrow the ranges most is the best choice by theory, and it was at or near the top on the made-up halls. In the real kitchens it helped with the Indonesian dishes, made no difference on the canteen's leftovers and hurt with its full trays.
+Weighing the tray that should narrow the ranges most is the best choice by theory, and it was at or near the top on the made-up halls. In the real kitchens it helped with the Indonesian dishes, made no difference on the canteen's leftovers and hurt with its full trays. The website suggests a middle, a light and a heavy tray, a choice made on the early days that turned out no better than taking trays as they come.
 
 ### What Did Not Work
 
@@ -137,6 +137,10 @@ Weighing the tray that should narrow the ranges most is the best choice by theor
 - Two kitchens are few. The canteen is the same one the model was designed on, only on later days, so the Indonesian set is the only fully new place.
 - The intervals come from redrawing whole days. They do not cover how much another canteen would differ.
 - The made-up halls serve food from one American cafeteria on plain round plates. Bowls, soups and wrapped food are missing from the practice.
+
+## Website
+
+`web/` is a page that does this in the browser. Add photos of trays, type in what a few of them weigh, and the estimates for the others adjust. The photos never leave the browser. It uses the adapting model, which helped with the canteen's trays and not with single dishes on a plate.
 
 ## Data
 
@@ -160,8 +164,9 @@ uv run python scripts/tune.py
 uv run python scripts/score.py canteen-late canteen-late-full lefood lefood-full --draws 100
 uv run python scripts/pick_trays.py canteen-late canteen-late-full lefood lefood-full
 uv run python scripts/summarize.py closed canteen-late canteen-late-full lefood lefood-full
+uv run python scripts/build_site.py
 ```
 
 Training takes about 10 minutes on a MacBook. Everything rests between steps to keep a laptop cool.
 
-Tests: `uv run pytest`.
+Tests: `uv run pytest` for the models and the scoring, `npm test` to check that the website gives the same numbers as Python.
