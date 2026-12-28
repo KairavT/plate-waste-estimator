@@ -1,6 +1,7 @@
 // The page: open photos of trays, estimate what is left on them, learn from the ones weighed.
 
 import { centre, describe, estimate, nextToWeigh } from "./adapt.js";
+import { asCsv, couldNotOpen } from "./words.js";
 
 const HEIGHT = 336;
 const WIDTH = 448;
@@ -50,7 +51,7 @@ function askWorker(pixels) {
       const { resolve, reject } = state.waiting.get(data.id);
       state.waiting.delete(data.id);
       if (data.error) reject(new Error(data.error));
-      else resolve(data);
+      else resolve({ patches: data.patches, size: data.size });
     };
     state.worker.onerror = () => {
       for (const { reject } of state.waiting.values()) reject(new Error("The model stopped."));
@@ -77,27 +78,31 @@ async function open(files) {
   const chosen = files.slice(0, MOST);
   const trays = [];
   const failed = [];
+  let stopped = false;
   $("choose").textContent = "Choose other photos";
   for (const [i, { name, blob, grams }] of chosen.entries()) {
     $("status").textContent = `Reading ${name}, photo ${i + 1} of ${chosen.length}`;
-    try {
-      const bitmap = await createImageBitmap(blob).catch(() => {
-        throw new Error("not a photo this browser can open");
-      });
-      const { patches, size } = await askWorker(framed(bitmap));
-      bitmap.close();
-      if (batch !== state.batch) return;
-      trays.push({ name, blob, patches, size, known: grams, grams: null });
-    } catch (error) {
-      if (batch !== state.batch) return;
-      failed.push(`${name}: ${error.message}`);
+    const bitmap = await createImageBitmap(blob).catch(() => null);
+    if (batch !== state.batch) return;
+    if (!bitmap) {
+      failed.push(name);
+      continue;
     }
+    const answer = await askWorker(framed(bitmap)).catch(() => null);
+    bitmap.close();
+    if (batch !== state.batch) return;
+    if (!answer) {
+      stopped = true; // the other photos need the same model
+      break;
+    }
+    trays.push({ name, blob, ...answer, known: grams, grams: null });
   }
   if (trays.length) replaceTrays(trays);
   const count = trays.length === 1 ? "1 photo" : `${trays.length} photos`;
   $("status").textContent = trays.length ? `${count} read` : "";
   const notes = [];
-  if (failed.length) notes.push(`Could not read ${failed.join(", ")}.`);
+  if (stopped) notes.push("The image model did not load. Check your connection and try again.");
+  if (failed.length) notes.push(couldNotOpen(failed));
   if (extra > 0) notes.push(`Only the first ${MOST} photos were read.`);
   showMessage(notes.join(" "));
 }
@@ -181,19 +186,18 @@ function update() {
 }
 
 function save() {
-  const quote = (text) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
   const weighed = state.trays.flatMap(({ grams }, index) => (grams === null ? [] : [{ index, grams }]));
   const found = estimate(state.models, state.points, weighed);
-  const lines = ["photo,grams,low,high,weighed"];
+  const rows = [["photo", "grams", "low", "high", "weighed"]];
   state.trays.forEach((tray, i) => {
     const { grams, spread } = found[i];
     const row = tray.grams !== null
       ? [tray.grams, tray.grams, tray.grams, "yes"]
       : [grams, Math.max(0, grams - REACH * spread), grams + REACH * spread].map(Math.round).concat("no");
-    lines.push([quote(tray.name), ...row].join(","));
+    rows.push([tray.name, ...row]);
   });
   const link = make("a", { download: "food-left.csv",
-    href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })) });
+    href: URL.createObjectURL(new Blob([asCsv(rows)], { type: "text/csv" })) });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -201,13 +205,18 @@ function save() {
 // starting up
 
 async function openSample() {
+  const batch = ++state.batch; // photos picked while the sample is on its way win over it
+  showMessage("");
+  $("status").textContent = "Getting the sample";
   try {
     const list = await (await fetch("sample/trays.json")).json();
     const files = await Promise.all(list.map(async ({ name, grams }) => ({
       name, grams, blob: await (await fetch(`sample/${name}`)).blob(),
     })));
-    await open(files);
+    if (batch === state.batch) await open(files);
   } catch {
+    if (batch !== state.batch) return;
+    $("status").textContent = "";
     showMessage("The sample did not load. Check your connection and try again.");
   }
 }

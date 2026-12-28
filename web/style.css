@@ -149,7 +149,7 @@ button:hover,
 }
 
 button.link {
-  padding: 0;
+  padding: 4px 0; /* tall enough to tap */
   border: 0;
   background: none;
   font-size: inherit;
