@@ -63,7 +63,8 @@ def practise(model, patches, grams, days, steps=2500, rate=2e-3, seed=0, device=
     usual = patches.float().mean(dim=-2) if centred else None
     patches = patches.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), rate, weight_decay=0.01)
-    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, total_steps=steps, pct_start=0.1)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(  # it cannot warm up in fewer than 20 steps
+        optimizer, rate, total_steps=max(steps, 20), pct_start=0.1)
     running = 0.0
     for step in range(steps):
         began = time.monotonic()
