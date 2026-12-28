@@ -1,5 +1,6 @@
 """Answers from Python that the website has to reproduce, for made-up models and trays."""
 
+import argparse
 import json
 
 import numpy as np
@@ -34,6 +35,10 @@ def main():
         count, known = 6 + seed % 5, seed % 6
         models = [Closed(features=6, size=5).double().eval() for _ in range(1 + seed % 3)]
         for model in models:
+            with torch.no_grad():  # a fresh model says about 0 g for every tray, which checks little
+                model.usual.normal_(0, 2)
+                model.usual[-1] = 20
+                model.varies.normal_(0, 0.5)
             model.load_state_dict({k: v.round(decimals=6) for k, v in model.state_dict().items()})
         photos = (torch.randn(count, 9, 6, dtype=torch.float64) * 3 + 2).round(decimals=6)
         grams = torch.rand(known, dtype=torch.float64).mul(400).round()
@@ -56,4 +61,5 @@ def main():
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()
