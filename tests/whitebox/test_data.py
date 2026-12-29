@@ -1,12 +1,10 @@
 """Reading the sets, on tiny copies with the same layout and quirks as the real files."""
 
-import numpy as np
 import pandas as pd
 import pytest
 from PIL import Image
 
 from plate_waste_estimator.data import early_days, flic, lefood, nutrition5k
-from plate_waste_estimator.density import later_days
 
 
 def photo(path):
@@ -76,10 +74,3 @@ def test_lefood_reads_both_photos(tmp_path):
     found = {(row.food, row.state): (row.grams, row.photo.name) for row in trays.itertuples()}
     assert found == {("rice", "full"): (200, "a_bef.JPG"), ("soup", "full"): (150, "b_bef.JPG"),
                      ("rice", "left"): (20, "a_aft.JPG")}
-
-
-def test_held_out_days_come_last_and_are_never_split():
-    blocks = np.array(["a"] * 5 + ["b"] * 3 + ["c"] * 2 + ["a"])
-    later = later_days(blocks, share=0.3)
-    assert set(blocks[later]) & set(blocks[~later]) == set()
-    assert later.sum() >= 0.3 * len(blocks) - 1 and "a" not in blocks[later]

@@ -37,6 +37,10 @@ packages = ["src/plate_waste_estimator"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts", "tests/whitebox"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/plant_bugs.py" = ["E501"]
