@@ -4,6 +4,8 @@ How many returned trays does a dining hall have to weigh before a camera can tel
 
 It did in one of two real kitchens. In an Italian canteen, 5 weighed trays with a model that had practised on 200 made-up dining halls were worth 23 weighed trays without it (95 percent interval 16 to 35). On Indonesian dishes from a second place it was no help: from the second weighing on, a simple model that knew only that kitchen's own dishes was better.
 
+**[plate-waste-estimator.vercel.app](https://plate-waste-estimator.vercel.app)** does it in the browser: add photos of trays, type in what a few of them weigh, and the estimates for the others adjust.
+
 ![Grams off per tray against the number of trays weighed, in both kitchens](figures/trays-weighed.png)
 
 ## How It Works
@@ -140,7 +142,11 @@ Weighing the tray that should narrow the ranges most is the best choice by theor
 
 ## Website
 
-`web/` is a page that does this in the browser. Add photos of trays, type in what a few of them weigh, and the estimates for the others adjust. The photos never leave the browser. It uses the adapting model, which helped with the canteen's trays and not with single dishes on a plate.
+The page in `web/` uses the adapting model, which helped with the canteen's trays and not with single dishes on a plate. The photos never leave the browser. It is static files only, with no server, database or key. The live site is on Vercel, and this updates it once `scripts/build_site.py` has run:
+
+```bash
+npx vercel deploy web --prod --project plate-waste-estimator
+```
 
 ## Data
 
