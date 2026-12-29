@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import torch
 
-from plate_waste_estimator.adapt import Closed, Reader, crps
+from plate_waste_estimator.adapt import Closed, Reader, alike, crps, looks
 
 
 @pytest.fixture(params=[Closed, Reader])
@@ -39,11 +39,57 @@ def test_closed_form_is_bayes_rule():
     mean = torch.nn.functional.softplus(b @ weights, beta=8)
     missed = grams - a @ model.usual
     expected = a @ model.varies @ model.varies.T @ a.T + torch.diag(model.error(grams) ** 2)
-    surprise = (10 + missed @ torch.linalg.inv(expected) @ missed) / (10 + 7)
+    surprise = (3 + missed @ torch.linalg.inv(expected) @ missed) / (3 + 7)
     wide = torch.sqrt(surprise * ((b @ spread * b).sum(-1) + model.error(mean) ** 2))
     found = model(seen, grams, new)
     assert torch.allclose(found[0], mean, atol=1e-6)
     assert torch.allclose(found[1], wide, atol=1e-4)
+
+
+def test_own_trays_are_bayes_rule_too():
+    """All trays written down as one big bell curve, and the weighed ones read off from its inverse."""
+    torch.manual_seed(1)
+    model = Closed(features=6, size=4).double().eval()
+    with torch.no_grad():
+        model.usual[-1] = 20
+    photos = torch.cat([trays(5), trays(3, 1)]).double()
+    grams = torch.rand(5, dtype=torch.float64) * 3
+    points, look = model.points(photos).detach(), looks(photos.mean(1))
+    root = (points @ model.varies).detach()
+    joint = root @ root.T + alike(look, look, *model.own)
+    noise = torch.diag(torch.cat([model.error(grams).detach() ** 2, torch.zeros(3)]))
+    sure = torch.linalg.inv(joint + noise)
+    left = torch.linalg.inv(sure[5:, 5:])
+    missed = (grams - points[:5] @ model.usual).detach()
+    mean = points[5:] @ model.usual - left @ sure[5:, :5] @ missed
+    mean = torch.nn.functional.softplus(mean, beta=8)
+    surprise = (3 + missed @ torch.linalg.inv((joint + noise)[:5, :5]) @ missed) / (3 + 5)
+    wide = torch.sqrt(surprise * (left.diag() + model.error(mean) ** 2))
+    found = model.adapt(points[:5], grams, points[5:], (look[:5], look[5:]))
+    assert torch.allclose(found[0], mean, atol=1e-8) and torch.allclose(found[1], wide, atol=1e-8)
+    assert not torch.allclose(found[0], model.adapt(points[:5], grams, points[5:])[0], atol=1e-2)
+
+
+def test_trays_that_look_alike_go_together_more():
+    a, b = torch.zeros(1, 4), torch.tensor([[0.0] * 4, [2.0] * 4, [99.0] * 4])
+    found = alike(a, b, 1.5, 4.0, 0.5)[0]
+    assert found.tolist() == pytest.approx([0.25 + 2.25, 0.25 + 2.25 * np.exp(-1), 0.25])
+
+
+def test_looks_do_not_depend_on_how_strongly_photos_differ():
+    whole = trays(7).mean(1)
+    assert torch.allclose(looks(10 * whole), looks(whole), atol=1e-3)
+    assert looks(whole).std(correction=0) == pytest.approx(1, abs=1e-3)
+    assert torch.equal(looks(torch.zeros(3, 6)), torch.zeros(3, 6))
+
+
+def test_own_trays_change_nothing_before_one_is_weighed():
+    torch.manual_seed(2)
+    model = Closed(features=6, size=4).eval()
+    points, look = model.points(trays(4)), looks(trays(4).mean(1))
+    plain = model.adapt(points[:0], torch.zeros(0), points)
+    own = model.adapt(points[:0], torch.zeros(0), points, (look[:0], look))
+    assert torch.equal(plain[0], own[0]) and (own[1] > plain[1]).all()
 
 
 def test_order_of_weighed_trays_does_not_matter(model):

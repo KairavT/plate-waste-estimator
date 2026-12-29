@@ -4,7 +4,8 @@ Both turn a photo into a short description that adds up over its patches, so two
 described by the sum of the two. They differ in how they use the weighed trays:
 
 Closed   grams are a weighted sum of the description. Practice kitchens teach the usual weights and
-         how they vary between kitchens, and the weighed trays update them by Bayes' rule.
+         how they vary between kitchens, and the weighed trays update them by Bayes' rule. It can
+         also learn from this kitchen's own trays what practice did not teach, see `alike`.
 Reader   a small transformer that is shown the weighed trays and the new photo together.
 """
 
@@ -14,6 +15,7 @@ import torch
 from torch import nn
 
 UNIT = 100.0  # the models count in hundreds of grams
+OWN, BEND, LEVEL = 1.0, 4.0, 1.0  # how much a kitchen's own trays may add, from scripts/mix.py
 
 
 class Describe(nn.Module):
@@ -35,6 +37,19 @@ def crps(mean, spread, y):
     return spread * (z * (2 * below - 1) + 2 * density - 1 / math.sqrt(math.pi))
 
 
+def looks(whole):
+    """The average patch of every photo of a kitchen, in units of how much they differ there."""
+    return whole / (whole.std(correction=0) + 1e-6)
+
+
+def alike(a, b, own, bend, level):
+    """How far the grams of two trays go together for reasons that practice cannot know: everything in
+    this kitchen may be heavier (`level`), and trays that look alike weigh alike (`own`). `a` and `b`
+    are from `looks`, and `bend` is how different two trays may look and still count as alike."""
+    far = torch.cdist(a, b) ** 2 / a.shape[-1]
+    return level**2 + own**2 * torch.exp(-far / bend)
+
+
 def read(model, seen, grams, new):
     """Describe all photos at once, where the photos are, and go on where the rest of the model is.
     The describing is heavy and suits a graphics chip, the rest is small and does not."""
@@ -44,7 +59,8 @@ def read(model, seen, grams, new):
 
 
 class Closed(nn.Module):
-    belief = 10.0
+    belief = 3.0
+    own = (OWN, BEND, LEVEL)
 
     def __init__(self, features=64, size=24):
         super().__init__()
@@ -61,20 +77,26 @@ class Closed(nn.Module):
         fixed, relative = nn.functional.softplus(self.noise)
         return fixed + relative * grams.clamp(min=0)
 
-    def adapt(self, seen, grams, new):
+    def adapt(self, seen, grams, new, own=None):
         """Mean and spread for each new photo. `seen` may be empty.
+
+        `own` holds the `looks` of the seen and of the new photos. Without it, all the model can learn
+        here is how this kitchen differs in the ways that kitchens differed in practice.
 
         If the weighed trays surprise the model more than it expects, every spread grows, and it
         shrinks if they surprise it less. `belief` is how many trays its own expectation counts for."""
         mean = new @ self.usual
         root = new @ self.varies
-        variance = (root**2).sum(-1)
+        variance = (root**2).sum(-1) + (0 if own is None else alike(own[1][:1], own[1][:1], *self.own)[0])
         surprise = 1.0
         if seen.shape[-2]:
             known = seen @ self.varies
             shared = known @ known.mT + torch.diag_embed(self.error(grams) ** 2)
-            chol = torch.linalg.cholesky(shared)
             across = root @ known.mT
+            if own is not None:
+                shared = shared + alike(own[0], own[0], *self.own)
+                across = across + alike(own[1], own[0], *self.own)
+            chol = torch.linalg.cholesky(shared)
             missed = (grams - seen @ self.usual).unsqueeze(-1)
             mean = mean + (across @ torch.cholesky_solve(missed, chol)).squeeze(-1)
             half = torch.linalg.solve_triangular(chol, across.mT, upper=False)

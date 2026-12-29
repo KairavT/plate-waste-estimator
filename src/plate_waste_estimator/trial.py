@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from plate_waste_estimator.adapt import UNIT
+from plate_waste_estimator.adapt import UNIT, looks
 from plate_waste_estimator.features import halve
 from plate_waste_estimator.rivals import alone, fine_tuned, one_factor, same_guess
 
@@ -75,10 +75,12 @@ def tuned_estimate(models, points, seen, grams, new, kind, steps, rate):
                     for name in copies(models, kind)], axis=0)
 
 
-def adapted(model, points, seen, grams, new):
+def adapted(model, points, seen, grams, new, look=None):
+    """`look` is what `looks` makes of all photos, for a model that also learns from own trays."""
     y = torch.as_tensor(grams / UNIT, dtype=torch.float32)
+    own = () if look is None else ((look[seen], look[new]),)
     with torch.inference_mode():
-        mean, spread = model.adapt(points[seen], y, points[new])
+        mean, spread = model.adapt(points[seen], y, points[new], *own)
     return UNIT * mean.numpy(), UNIT * spread.numpy()
 
 
@@ -106,9 +108,11 @@ def forecasts(models, kitchen, seen, new, settings):
         else:
             out["outlined by hand"] = out["same guess"]
     spreads = {}
-    for name in ("closed", "reader"):
-        parts = [adapted(models[key], points[key], seen, grams, new)
-                 for key in copies(models, name)]
+    look = looks(torch.as_tensor(kitchen.whole["short"], dtype=torch.float32))
+    for name, kind, own in (("both", "closed", look), ("closed", "closed", None),
+                            ("reader", "reader", None)):
+        parts = [adapted(models[key], points[key], seen, grams, new, own)
+                 for key in copies(models, kind)]
         if parts:
             means, wide = (np.stack(part) for part in zip(*parts))
             out[name] = means.mean(axis=0)

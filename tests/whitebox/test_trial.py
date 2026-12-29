@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import torch
 
-from plate_waste_estimator.adapt import Closed, Reader
+from plate_waste_estimator.adapt import Closed, Reader, looks
 from plate_waste_estimator.rivals import alone, fine_tuned
 from plate_waste_estimator.trial import (
     FEW,
@@ -45,7 +45,7 @@ def test_no_method_can_see_the_weights_it_is_asked_for():
                                          np.arange(24.0)), seen, new, settings)[0]
                for g in (grams, other)]
     assert set(results[0]) == {"same guess", "no weighing", "one factor", "own trays only",
-                               "fine-tuned", "outlined by hand", "closed"}
+                               "fine-tuned", "outlined by hand", "closed", "both"}
     for name in results[0]:
         assert np.array_equal(results[0][name], results[1][name]), name
 
@@ -130,13 +130,16 @@ def test_copies_are_averaged_and_their_disagreement_widens_the_range(place):
     models, kitchen, settings = place
     seen, new = np.arange(4), np.arange(24, 30)
     means, spreads = forecasts(models, kitchen, seen, new, settings)
-    assert set(spreads) == {"closed", "reader"}
-    parts = [adapted(models[f"closed-{i}"], kitchen.points[f"closed-{i}"], seen, kitchen.grams[seen],
-                     new) for i in range(2)]
-    middle = (parts[0][0] + parts[1][0]) / 2
-    assert means["closed"] == pytest.approx(middle)
-    variance = sum(s**2 + (m - middle) ** 2 for m, s in parts) / 2
-    assert spreads["closed"] == pytest.approx(np.sqrt(variance), rel=1e-5)
+    assert set(spreads) == {"both", "closed", "reader"}
+    look = looks(torch.as_tensor(kitchen.whole["short"]))
+    for name, own in (("closed", None), ("both", look)):
+        parts = [adapted(models[f"closed-{i}"], kitchen.points[f"closed-{i}"], seen,
+                         kitchen.grams[seen], new, own) for i in range(2)]
+        middle = (parts[0][0] + parts[1][0]) / 2
+        assert means[name] == pytest.approx(middle)
+        variance = sum(s**2 + (m - middle) ** 2 for m, s in parts) / 2
+        assert spreads[name] == pytest.approx(np.sqrt(variance), rel=1e-5)
+    assert np.abs(means["both"] - means["closed"]).max() > 1
 
 
 def test_no_weighing_is_the_model_before_anything_is_weighed(place):
@@ -149,4 +152,5 @@ def test_no_weighing_is_the_model_before_anything_is_weighed(place):
         assert out["no weighing"] == pytest.approx(np.mean(both, axis=0)[new])
     nothing = forecasts(models, kitchen, np.arange(0), new, settings)[0]
     assert nothing["one factor"] == pytest.approx(nothing["no weighing"])
-    assert nothing["closed"] == pytest.approx(nothing["no weighing"], rel=1e-5)
+    for name in ("closed", "both"):
+        assert nothing[name] == pytest.approx(nothing["no weighing"], rel=1e-5)
