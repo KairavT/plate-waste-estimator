@@ -161,12 +161,16 @@ uv run python scripts/make_kitchens.py
 uv run python scripts/read_canteens.py
 uv run python scripts/train.py
 uv run python scripts/tune.py
-uv run python scripts/score.py canteen-late canteen-late-full lefood lefood-full --draws 100
-uv run python scripts/pick_trays.py canteen-late canteen-late-full lefood lefood-full
+uv run python scripts/score.py canteen-late canteen-late-full --draws 100
+uv run python scripts/score.py lefood lefood-full --draws 40
+uv run python scripts/pick_trays.py canteen-late canteen-late-full --draws 100
+uv run python scripts/pick_trays.py lefood lefood-full --draws 40
 uv run python scripts/summarize.py closed canteen-late canteen-late-full lefood lefood-full
 uv run python scripts/build_site.py
 ```
 
 Training takes about 10 minutes on a MacBook. Everything rests between steps to keep a laptop cool.
 
-Tests: `uv run pytest` for the models and the scoring, `npm test` to check that the website gives the same numbers as Python.
+### Tests
+
+`uv run pytest` runs the scripts the way a reader would, checks that the numbers in this file and on the website are the ones in `results/`, and tests the parts from the inside. `npm test` checks that the website gives the same numbers as Python. `uv run python scripts/plant_bugs.py` breaks one line at a time in a copy of the code and checks that the tests notice.
