@@ -1,0 +1,258 @@
+// The page: open photos of trays, estimate what is left on them, learn from the ones weighed.
+
+import { centre, describe, estimate, nextToWeigh } from "./adapt.js";
+
+const HEIGHT = 336;
+const WIDTH = 448;
+const MOST = 60;
+const REACH = 1.2816; // 8 times in 10 the truth should be this many spreads away or less
+const $ = (id) => document.getElementById(id);
+const state = { models: null, trays: [], points: null, waiting: new Map(), next: 0, worker: null, batch: 0 };
+
+function make(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+// reading photos
+
+/** The whole photo in a 4:3 frame, the way the practice photos were prepared. */
+function framed(bitmap) {
+  const canvas = new OffscreenCanvas(WIDTH, HEIGHT);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.fillStyle = "rgb(124, 116, 104)";
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+  context.imageSmoothingQuality = "high";
+  context.translate(WIDTH / 2, HEIGHT / 2);
+  const tall = bitmap.height > bitmap.width;
+  if (tall) context.rotate(-Math.PI / 2);
+  const [long, short] = tall ? [bitmap.height, bitmap.width] : [bitmap.width, bitmap.height];
+  const scale = Math.min(WIDTH / long, HEIGHT / short);
+  const [w, h] = [bitmap.width * scale, bitmap.height * scale];
+  context.drawImage(bitmap, -w / 2, -h / 2, w, h);
+  const { data } = context.getImageData(0, 0, WIDTH, HEIGHT);
+  const pixels = new Float32Array(WIDTH * HEIGHT * 3);
+  for (let i = 0, j = 0; i < data.length; i += 4) {
+    pixels[j++] = data[i];
+    pixels[j++] = data[i + 1];
+    pixels[j++] = data[i + 2];
+  }
+  return pixels;
+}
+
+function askWorker(pixels) {
+  if (!state.worker) {
+    state.worker = new Worker("worker.js", { type: "module" });
+    state.worker.onmessage = ({ data }) => {
+      if ("loading" in data) return showLoading(data.loading);
+      const { resolve, reject } = state.waiting.get(data.id);
+      state.waiting.delete(data.id);
+      if (data.error) reject(new Error(data.error));
+      else resolve(data);
+    };
+    state.worker.onerror = () => {
+      for (const { reject } of state.waiting.values()) reject(new Error("The model stopped."));
+      state.waiting.clear();
+      state.worker = null;
+    };
+  }
+  const id = state.next++;
+  return new Promise((resolve, reject) => {
+    state.waiting.set(id, { resolve, reject });
+    state.worker.postMessage({ id, pixels, height: HEIGHT, width: WIDTH }, [pixels.buffer]);
+  });
+}
+
+function showLoading(share) {
+  if (share < 1) $("status").textContent = `Getting the image model, ${Math.round(share * 100)}%`;
+}
+
+/** `files` are { name, blob, grams }. Replaces what was open, unless nothing can be read. */
+async function open(files) {
+  const batch = ++state.batch;
+  showMessage("");
+  const extra = files.length - MOST;
+  const chosen = files.slice(0, MOST);
+  const trays = [];
+  const failed = [];
+  $("choose").textContent = "Choose other photos";
+  for (const [i, { name, blob, grams }] of chosen.entries()) {
+    $("status").textContent = `Reading ${name}, photo ${i + 1} of ${chosen.length}`;
+    try {
+      const bitmap = await createImageBitmap(blob).catch(() => {
+        throw new Error("not a photo this browser can open");
+      });
+      const { patches, size } = await askWorker(framed(bitmap));
+      bitmap.close();
+      if (batch !== state.batch) return;
+      trays.push({ name, blob, patches, size, known: grams, grams: null });
+    } catch (error) {
+      if (batch !== state.batch) return;
+      failed.push(`${name}: ${error.message}`);
+    }
+  }
+  if (trays.length) replaceTrays(trays);
+  const count = trays.length === 1 ? "1 photo" : `${trays.length} photos`;
+  $("status").textContent = trays.length ? `${count} read` : "";
+  const notes = [];
+  if (failed.length) notes.push(`Could not read ${failed.join(", ")}.`);
+  if (extra > 0) notes.push(`Only the first ${MOST} photos were read.`);
+  showMessage(notes.join(" "));
+}
+
+/** What the photos have in common, the room and the plates, only shows once all are read. */
+function replaceTrays(trays) {
+  for (const tray of state.trays) URL.revokeObjectURL(tray.url);
+  $("trays").replaceChildren();
+  const patches = centre(trays.map((tray) => tray.patches), trays[0].size);
+  state.points = state.models.map((model) =>
+    patches.map((photo) => describe(model.describe, photo)));
+  state.trays = trays;
+  for (const tray of trays) {
+    tray.url = URL.createObjectURL(tray.blob);
+    addCard(tray);
+  }
+  update();
+}
+
+function showMessage(text) {
+  $("message").textContent = text;
+}
+
+// the trays
+
+function addCard(tray) {
+  const input = make("input", { type: "number", min: "0", max: "5000", step: "any", inputmode: "decimal",
+    "aria-label": `Grams weighed for ${tray.name}`, placeholder: "grams" });
+  input.addEventListener("input", () => {
+    const grams = input.value.trim() === "" ? null : Number(input.value);
+    const wrong = !input.checkValidity() || (grams !== null && !(grams >= 0));
+    input.setAttribute("aria-invalid", String(wrong));
+    tray.grams = wrong ? null : grams;
+    update();
+  });
+  tray.input = input;
+  tray.says = make("p", { class: "says" });
+  tray.card = make("li", { class: "tray" },
+    make("img", { src: tray.url, alt: "", loading: "lazy" }),
+    make("p", { class: "name", title: tray.name }, tray.name),
+    tray.says,
+    make("label", { class: "weigh" }, "Weighed ", input));
+  if (tray.known !== undefined) {
+    const button = make("button", { type: "button", class: "link" }, "put it on the scale");
+    button.addEventListener("click", () => {
+      input.value = tray.known;
+      input.dispatchEvent(new Event("input"));
+    });
+    tray.card.append(button);
+  }
+  $("trays").append(tray.card);
+}
+
+const whole = (value) => Math.round(value).toLocaleString("en");
+
+function update() {
+  const { trays, models, points } = state;
+  const weighed = trays.flatMap(({ grams }, index) => (grams === null ? [] : [{ index, grams }]));
+  const found = estimate(models, points, weighed);
+  const next = nextToWeigh(models, points, weighed);
+  let sum = 0;
+  trays.forEach((tray, i) => {
+    const { grams, spread } = found[i];
+    const known = tray.grams !== null;
+    sum += known ? tray.grams : grams;
+    tray.card.classList.toggle("known", known);
+    tray.card.classList.toggle("next", i === next && trays.length > 1);
+    if (known) tray.says.replaceChildren(make("strong", {}, `${whole(tray.grams)} g`), " weighed");
+    else {
+      const low = Math.max(0, grams - REACH * spread);
+      tray.says.replaceChildren(make("strong", {}, `${whole(grams)} g`),
+        ` likely ${whole(low)} to ${whole(grams + REACH * spread)}`);
+    }
+  });
+  $("total").textContent = `${whole(sum)} g`;
+  const count = weighed.length;
+  $("basis").textContent =
+    `left on ${trays.length === 1 ? "1 tray" : `${trays.length} trays`}, ` +
+    (count ? `${count} of them weighed` : "none of them weighed yet");
+  for (const part of document.querySelectorAll("[data-needs-photos]")) part.hidden = false;
+}
+
+function save() {
+  const quote = (text) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
+  const weighed = state.trays.flatMap(({ grams }, index) => (grams === null ? [] : [{ index, grams }]));
+  const found = estimate(state.models, state.points, weighed);
+  const lines = ["photo,grams,low,high,weighed"];
+  state.trays.forEach((tray, i) => {
+    const { grams, spread } = found[i];
+    const row = tray.grams !== null
+      ? [tray.grams, tray.grams, tray.grams, "yes"]
+      : [grams, Math.max(0, grams - REACH * spread), grams + REACH * spread].map(Math.round).concat("no");
+    lines.push([quote(tray.name), ...row].join(","));
+  });
+  const link = make("a", { download: "food-left.csv",
+    href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })) });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// starting up
+
+async function openSample() {
+  try {
+    const list = await (await fetch("sample/trays.json")).json();
+    const files = await Promise.all(list.map(async ({ name, grams }) => ({
+      name, grams, blob: await (await fetch(`sample/${name}`)).blob(),
+    })));
+    await open(files);
+  } catch {
+    showMessage("The sample did not load. Check your connection and try again.");
+  }
+}
+
+function openPicked(files) {
+  if (files.length && state.models) open(files.map((file) => ({ name: file.name, blob: file })));
+}
+
+function acceptDrops() {
+  const hasFile = (event) => event.dataTransfer?.types.includes("Files");
+  const highlight = (on) => $("drop").classList.toggle("over", on);
+  addEventListener("dragover", (event) => {
+    if (!hasFile(event)) return;
+    event.preventDefault();
+    highlight(true);
+  });
+  addEventListener("dragleave", (event) => {
+    if (!event.relatedTarget) highlight(false);
+  });
+  addEventListener("drop", (event) => {
+    if (!hasFile(event)) return;
+    event.preventDefault();
+    highlight(false);
+    openPicked([...event.dataTransfer.files]);
+  });
+}
+
+async function start() {
+  $("entry").addEventListener("submit", (event) => event.preventDefault());
+  $("file").addEventListener("change", () => {
+    const files = [...$("file").files];
+    $("file").value = "";
+    openPicked(files);
+  });
+  $("use-sample").addEventListener("click", openSample);
+  $("save").addEventListener("click", save);
+  acceptDrops();
+  try {
+    const response = await fetch("models.json");
+    if (!response.ok) throw new Error();
+    state.models = await response.json();
+    $("entry").inert = false;
+  } catch {
+    showMessage("The page did not load fully. Check your connection and reload it.");
+  }
+}
+
+start();
