@@ -1,13 +1,31 @@
-"""Practise on made-up dining halls: weigh a few trays on some days, guess the trays of another."""
+"""Practise in other dining halls: weigh a few trays on some days, guess the trays of another."""
 
 import time
 
+import numpy as np
 import torch
 
 from plate_waste_estimator.adapt import UNIT, crps
 
 WEIGHED = (0, 1, 2, 3, 5, 8, 12, 18)
 TILT, SCALE = 6.0, 0.8
+
+
+def plate_halls(kinds, allowed, count, days, trays, rng):
+    """Halls that serve real plates as they were photographed: the row of a plate for every hall and
+    tray. Like the made-up halls, each has a menu of 10 kinds of food and 4 of them on a day.
+
+    `kinds` is the kind of food on each plate, and only `allowed` plates are used."""
+    here, halls = np.unique(kinds[allowed]), []
+    for _ in range(count):
+        menu = rng.choice(here, min(len(here), 10), replace=False)
+        rows = []
+        for _ in range(days):
+            today = rng.choice(menu, min(len(menu), 4), replace=False)
+            fits = np.flatnonzero(np.isin(kinds, today) & allowed)
+            rows.append(rng.choice(fits, trays, replace=len(fits) < trays))
+        halls.append(np.concatenate(rows))
+    return np.stack(halls)
 
 
 def exercise(patches, grams, days, rng, halls=10, usual=None, tilt=TILT, scale=SCALE):

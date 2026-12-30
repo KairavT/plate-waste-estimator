@@ -1,10 +1,11 @@
 """The practice exercises and the training loop."""
 
+import numpy as np
 import pytest
 import torch
 
 from plate_waste_estimator.adapt import UNIT, Closed
-from plate_waste_estimator.learn import exercise, practise
+from plate_waste_estimator.learn import exercise, plate_halls, practise
 
 
 def test_exercises_never_weigh_a_tray_of_the_day_they_ask_about():
@@ -64,6 +65,16 @@ def test_exercises_use_every_hall_once_at_most():
     for seed in range(5):
         new = exercise(label, torch.ones(6, 40), 4, torch.Generator().manual_seed(seed), 4)[2]
         assert len(set(new[:, 0, 0, 0].tolist())) == 4
+
+
+def test_halls_of_real_plates_have_a_menu_and_never_serve_a_held_out_plate():
+    kinds, allowed = np.arange(600) % 20, np.arange(600) < 400
+    rows = plate_halls(kinds, allowed, 30, 4, 10, np.random.default_rng(0))
+    assert rows.shape == (30, 40) and allowed[rows].all()
+    for hall in kinds[rows]:
+        assert len(set(hall)) <= 10 and all(len(set(day)) <= 4 for day in hall.reshape(4, 10))
+    assert len({tuple(sorted(set(hall))) for hall in kinds[rows]}) > 20
+    assert all(len(set(day)) == 10 for hall in rows for day in hall.reshape(4, 10))
 
 
 @pytest.fixture(scope="module")
