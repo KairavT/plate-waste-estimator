@@ -46,9 +46,9 @@ def test_with_many_kitchens_whole_kitchens_are_redrawn():
 
 
 def test_tables_show_the_counts_that_were_tried():
-    table = table_of({("closed", "a", 1): {0: 9.6, 2: 5.0, 5: 3.2}, ("same guess", "a", 1): {0: 20.0}})
+    table = table_of({("both", "a", 1): {0: 9.6, 2: 5.0, 5: 3.2}, ("same guess", "a", 1): {0: 20.0}})
     table["inside"] = 0.8
     text = as_markdown(table)
     assert text.splitlines()[0] == "| Trays weighed | 0 | 5 |"
-    assert "| **Adapting model** | 10 | 3 |" in text and "Transformer" not in text
-    assert "| **Adapting model** | 80% | 80% |" in as_markdown(table, "inside", "{:.0%}", ["closed"])
+    assert "| **Practice and own trays** | 10 | 3 |" in text and "Transformer" not in text
+    assert "| **Practice and own trays** | 80% | 80% |" in as_markdown(table, "inside", "{:.0%}", ["both"])
