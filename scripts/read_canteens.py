@@ -4,11 +4,11 @@ import argparse
 
 import numpy as np
 
-from plate_waste_estimator.data import DATA, flic, lefood
+from plate_waste_estimator.data import DATA, flic, fpb, lefood
 from plate_waste_estimator.features import embed, load_model
 
 KEPT = 64
-SETS = {"flic": flic, "lefood": lefood}
+SETS = {"flic": flic, "lefood": lefood, "fpb": fpb}
 
 
 def main():
@@ -16,7 +16,7 @@ def main():
     parser.add_argument("sets", nargs="*", default=list(SETS))
     names = parser.parse_args().sets
     if not set(names) <= set(SETS):
-        parser.error("the sets are " + " and ".join(SETS))
+        parser.error("the sets are " + ", ".join(SETS))
     model = load_model("mps")
     known = np.load(DATA / "cache" / "directions.npz")
     for name in names:

@@ -4,6 +4,7 @@ trial          40 made-up halls that were not practised on
 canteen-early  the first 11 days of the Italian canteen, used while building
 canteen-late   its last 11 days, looked at once everything was settled
 lefood         the Indonesian dishes, also only at the end
+fpb-full       set meals from a lab in Kazakhstan, downloaded after the model was finished
 
 With -full after the name of a real kitchen, the same trays before anyone ate from them.
 """
@@ -17,12 +18,12 @@ import torch
 from threadpoolctl import threadpool_limits
 from train import CACHE, DAYS, load_models
 
-from plate_waste_estimator.data import early_days, flic, lefood
+from plate_waste_estimator.data import early_days, flic, fpb, lefood
 from plate_waste_estimator.trial import Kitchen, describe, draw, forecasts, prepare
 
 TRIED = (0, 1, 2, 3, 5, 8, 12, 20, 30, 50, 80)
 KITCHENS = ["trial"] + [name + state for name in ("canteen-early", "canteen-late", "lefood")
-                       for state in ("", "-full")]
+                       for state in ("", "-full")] + ["fpb-full"]
 RESULTS = CACHE.parent.parent / "results"
 REACH = 1.2816  # 8 times in 10 a bell curve stays this many spreads from its middle
 
@@ -31,7 +32,7 @@ def load_kitchen(name, models):
     state = "full" if name.endswith("-full") else "left"
     name = name.removesuffix("-full")
     source = "flic" if name.startswith("canteen") else name
-    trays = {"flic": flic, "lefood": lefood}[source]()
+    trays = {"flic": flic, "lefood": lefood, "fpb": fpb}[source]()
     use = (trays.state == state).to_numpy()
     if name.startswith("canteen"):
         early = trays.block.isin(early_days(trays)).to_numpy()

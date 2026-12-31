@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from plate_waste_estimator.data import early_days, flic, lefood, nutrition5k
+from plate_waste_estimator.data import early_days, flic, fpb, lefood, nutrition5k
 
 
 def photo(path):
@@ -74,3 +74,27 @@ def test_lefood_reads_both_photos(tmp_path):
     found = {(row.food, row.state): (row.grams, row.photo.name) for row in trays.itertuples()}
     assert found == {("rice", "full"): (200, "a_bef.JPG"), ("soup", "full"): (150, "b_bef.JPG"),
                      ("rice", "left"): (20, "a_aft.JPG")}
+
+
+def test_set_meals_count_the_food_and_leave_out_trays_with_doubtful_labels(tmp_path):
+    (tmp_path / "data.yaml").write_text("nc: 3\nnames: ['soup', 'bread', 'water']\nflip_idx: [0]\n")
+    (tmp_path / "labels").mkdir()
+    box = "0.5 0.5 0.1 0.1"
+    labels = {
+        "set1_big_09Dec_01": f"0 {box} 300.5\n1 {box} 50\n2 {box} 200\n",
+        "set1_big_09Dec_02": f"1 {box} 25\n1 {box} 25\n0 {box} 300.5\n2 {box} -1\n",  # cut in two
+        "set1_small_10Dec_02": f"0 {box} 120\n",  # the first camera missed this tray
+        "set2_big_10Dec_01": f"0 {box} 300\n1 {box} -1\n",  # never weighed
+        "set3_big_10Dec_01": f"0 {box} 300\n1 {box} 50\n",
+        "set3_big_10Dec_02": f"0 {box} 300\n",  # the other camera saw no bread
+        "set4_big_10Dec_01": f"2 {box} 200\n",  # nothing to eat
+        "set5_big_10Dec_01": f"0 {box} 100\n",  # its photo is missing below
+    }
+    for name, text in labels.items():
+        (tmp_path / "labels" / f"{name}.txt").write_text(text)
+        if not name.startswith("set5"):
+            photo(tmp_path / "photos" / f"{name[:-3]}.jpg")
+    trays = fpb(tmp_path)
+    assert trays.tray.tolist() == ["set1_big_09Dec", "set1_small_10Dec"]
+    assert trays.grams.tolist() == [350.5, 120] and trays.block.tolist() == ["09Dec", "10Dec"]
+    assert set(trays.state) == {"full"} and all(path.exists() for path in trays.photo)

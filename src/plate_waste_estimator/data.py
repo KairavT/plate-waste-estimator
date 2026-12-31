@@ -1,5 +1,6 @@
 """Read the downloaded sets into tables with one row per photo and its grams."""
 
+import ast
 import csv
 from pathlib import Path
 
@@ -8,6 +9,9 @@ import pandas as pd
 
 DATA = Path(__file__).parents[2] / "data"
 COURSES = ("First", "Second", "Side", "Bread")
+DRINKS = {"apple_juice", "belise_tea", "black_tea", "capuccino", "coke", "compote", "fanta",
+          "green_tea", "kefir", "kymyz", "lemonade", "multifruit", "nauryz_koje",
+          "pomergranate_juice", "shubat", "sprite", "tea_with_milk", "water"}
 MOST_GRAMS = 1500  # heavier Nutrition5k plates are recording errors
 
 
@@ -80,3 +84,27 @@ def lefood(root=DATA / "lefood"):
         parts.append(part)
     trays = pd.concat(parts, ignore_index=True)
     return trays[trays.grams.notna() & trays.photo.map(Path.exists)].reset_index(drop=True)
+
+
+def fpb(root=DATA / "fpb"):
+    """Set meals on trays from the Food Portion Benchmark, all of them full.
+
+    The grams are those of the food. Drinks are not counted, as in the other sets: how deep a cup is
+    cannot be seen from above. Two cameras look down on each tray and each has its own labels. Trays
+    with a food that has no weight, or whose labels disagree about the food, are left out."""
+    lines = (root / "data.yaml").read_text().splitlines()
+    names = ast.literal_eval(next(x for x in lines if x.startswith("names:"))[6:].strip())
+    foods = {}
+    for path in sorted((root / "labels").glob("*.txt")):
+        parts = [line.split() for line in path.read_text().splitlines()]
+        food = [float(part[5]) for part in parts if names[int(part[0])] not in DRINKS]
+        foods.setdefault(path.stem.rsplit("_", 1)[0], []).append(food)
+    rows = []
+    for tray, views in foods.items():
+        sums = [sum(food) for food in views]
+        whole = all(food and min(food) > 0 for food in views) and max(sums) - min(sums) < 1
+        if whole:
+            rows.append((tray, "full", tray.rsplit("_", 1)[1], sums[0]))
+    trays = pd.DataFrame(rows, columns=["tray", "state", "block", "grams"])
+    trays["photo"] = [root / "photos" / f"{tray}.jpg" for tray in trays.tray]
+    return trays[trays.photo.map(Path.exists)].reset_index(drop=True)

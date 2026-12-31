@@ -1,6 +1,7 @@
 """Downloading, without the internet."""
 
 import io
+import json
 import urllib.error
 import zipfile
 from pathlib import Path
@@ -103,3 +104,20 @@ def test_the_indonesian_zip_is_unpacked_without_its_folders(tmp_path, monkeypatc
     assert found == {"set.zip", "lefood/photos/a_bef.JPG", "lefood/photos/outside.jpeg",
                      "lefood/data_original.xlsx"}
     assert "2 photos" in capsys.readouterr().out
+
+
+def test_set_meals_take_one_photo_from_above_and_every_label(tmp_path, monkeypatch):
+    part = "FPB_Dataset/RGB/{}/images/{}_Color_png.rf.0a.jpg"
+    files = [part.format("val", f"set1_big_09Dec_0{view}") for view in (8, 5, 2, 1)]
+    files += [part.format("val", "set2_small_03Feb_02"), part.format("train", "set3_big_09Dec_01"),
+              part.format("val", "pizza_big_RGB_IMG_0567_7"), "README.md"]
+    listed = json.dumps({"siblings": [{"rfilename": name} for name in files]}).encode()
+    monkeypatch.setattr(download, "DATA", tmp_path)
+    monkeypatch.setattr(download, "get", lambda url: listed if "/api/" in url else b"names: []")
+    jobs = download.fpb()
+    made = [str(path.relative_to(tmp_path / "fpb")) for _, path, _ in jobs]
+    assert made == ["labels/set1_big_09Dec_01.txt", "photos/set1_big_09Dec.jpg",
+                    "labels/set1_big_09Dec_02.txt", "labels/set2_small_03Feb_02.txt",
+                    "photos/set2_small_03Feb.jpg"]
+    assert jobs[0][0].endswith("/val/labels/set1_big_09Dec_01_Color_png.rf.0a.txt")
+    assert jobs[1][0].endswith(files[3]) and (tmp_path / "fpb" / "data.yaml").exists()

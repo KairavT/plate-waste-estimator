@@ -5,14 +5,18 @@ flic         trays from an Italian canteen, before and after lunch, CC BY 4.0
 lefood       Indonesian dishes, before and after eating, CC BY 4.0. The site only lets people
              download it: open https://data.mendeley.com/datasets/cchsk79jkt, press "Download
              All" and pass the zip with --lefood-zip
+fpb          set meals on trays from a lab in Kazakhstan, the validation part of the Food Portion
+             Benchmark, only the photos from above. CC BY-NC 4.0: not for commercial use
 """
 
 import argparse
 import io
+import json
 import re
 import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +39,8 @@ FLIC_FOLDERS = {
     "full_masks": "1PgM69pApNpDVHxsR5Zbvo5AU7b-i04u9",
     "left_masks": "1FKUTX0E_V9_pmx3cbt0P-TSkEkNtgIg_",
 }
+FPB = "https://huggingface.co/{}datasets/issai/Food_Portion_Benchmark/{}/53fcacf4b9dbe24c1c6ffa5a2cdb9d8c502e482f"
+FPB_ABOVE = re.compile(r"(set\d+_[a-z]+_\d\d[A-Z][a-z]+)_(0[12])_Color")  # cameras 5 to 8 look from the side
 LONGEST = 1280  # photos are kept no larger than this, which is more than the model looks at
 CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
@@ -127,7 +133,28 @@ def lefood(archive):
     print(f"lefood: {count} photos")
 
 
-SETS = {"nutrition5k": nutrition5k, "flic": flic}
+def fpb():
+    """The labels of both cameras above the tray, but only one photo of each tray."""
+    root, files = DATA / "fpb", FPB.format("", "resolve") + "/"
+    save((files + "FPB_Dataset/RGB/data.yaml", root / "data.yaml", "raw"))
+    listed = json.loads(get(FPB.format("api/", "revision")))["siblings"]
+    jobs, trays = [], set()
+    for path in sorted(file["rfilename"] for file in listed):
+        folder, name = path.rsplit("/", 1) if "/" in path else ("", path)
+        found = FPB_ABOVE.match(name)
+        if folder != "FPB_Dataset/RGB/val/images" or not found:
+            continue
+        tray, view = found.groups()
+        url = files + urllib.parse.quote(path)
+        label = url.replace("/images/", "/labels/").rsplit(".", 1)[0] + ".txt"
+        jobs.append((label, root / "labels" / f"{tray}_{view}.txt", "raw"))
+        if tray not in trays:
+            jobs.append((url, root / "photos" / f"{tray}.jpg", "photo"))
+        trays.add(tray)
+    return jobs
+
+
+SETS = {"nutrition5k": nutrition5k, "flic": flic, "fpb": fpb}
 
 
 def main():
@@ -137,7 +164,7 @@ def main():
     parser.add_argument("--lefood-zip", type=Path)
     options = parser.parse_args()
     if not set(options.sets) <= set(SETS):
-        parser.error("the sets are " + " and ".join(SETS) + ", and lefood with --lefood-zip")
+        parser.error("the sets are " + ", ".join(SETS) + ", and lefood with --lefood-zip")
     if options.lefood_zip:
         if not zipfile.is_zipfile(options.lefood_zip):
             parser.error(f"{options.lefood_zip} is not a zip file")
