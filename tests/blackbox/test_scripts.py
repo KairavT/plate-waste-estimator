@@ -31,6 +31,8 @@ def empty(tmp_path_factory):
     for folder in ("scripts", "src", "results"):
         shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__"))
     (root / "tests" / "site").mkdir(parents=True)
+    table = pd.read_csv(root / "results" / "lefood.csv.gz")
+    table[table.method != "reader"].to_csv(root / "results" / "without-reader.csv.gz", index=False)
     return root
 
 
@@ -47,9 +49,10 @@ WRONG = [
     ("download.py", ["nowhere"], "the sets are nutrition5k and flic"),
     ("download.py", ["--lefood-zip", "missing.zip"], "missing.zip is not a zip file"),
     ("summarize.py", ["best", "lefood"], "invalid choice"),
-    ("summarize.py", ["closed", "nowhere"], "no scores for nowhere"),
-    ("summarize.py", ["closed", "lefood", "--chart", "nowhere=Title"], "no scores for nowhere"),
-    ("summarize.py", ["reader", "canteen-early"], "reader was not scored in canteen-early"),
+    ("mix.py", ["--draws", "many"], "invalid int"),
+    ("summarize.py", ["both", "nowhere"], "no scores for nowhere"),
+    ("summarize.py", ["both", "lefood", "--chart", "nowhere=Title"], "no scores for nowhere"),
+    ("summarize.py", ["reader", "without-reader"], "reader was not scored in without-reader"),
     ("plant_bugs.py", ["--workers", "many"], "invalid int"),
 ]
 RUN_ALL = """
@@ -102,7 +105,7 @@ def test_neither_starts_anything(answers):
 
 @pytest.fixture(scope="module")
 def rebuilt(empty):
-    result = script(empty, "summarize.py", "closed", *FINAL, "--chart", "canteen-late=One", "lefood")
+    result = script(empty, "summarize.py", "both", *FINAL, "--chart", "canteen-late=One", "lefood")
     assert result.returncode == 0, result.stderr
     return result.stdout
 
@@ -115,7 +118,7 @@ def test_the_summary_can_be_rebuilt_from_the_saved_scores(rebuilt, empty):
 def test_every_kitchen_that_was_scored_can_be_summarized(empty):
     others = [p.name.removesuffix(".csv.gz") for p in (ROOT / "results").glob("*.csv.gz")
               if "picking" not in p.name and p.name.removesuffix(".csv.gz") not in FINAL]
-    result = script(empty, "summarize.py", "closed", *others)
+    result = script(empty, "summarize.py", "both", *others)
     assert result.returncode == 0, result.stderr
     assert result.stdout.count("## ") == len(others) == 3
 
@@ -151,7 +154,7 @@ def test_the_website_says_what_the_scores_say(rebuilt):
     page = " ".join((ROOT / "web" / "index.html").read_text().split())
     worth = re.findall(r"5 weighed are worth (\d+) of its own trays \((\d+) to (\d+)\)", rebuilt)[0]
     assert "weighing 5 trays was worth weighing {} without it (likely {} to {})".format(*worth) in page
-    for label, method in (("This page's model", "closed"), ("Only the kitchen's own trays", "own trays only"),
+    for label, method in (("This page's model", "both"), ("Only the kitchen's own trays", "own trays only"),
                           ("The same guess for every tray", "same guess")):
         cells = []
         for name in ("canteen-late", "lefood"):
@@ -159,6 +162,19 @@ def test_the_website_says_what_the_scores_say(rebuilt):
             part = table[(table.weighed == 5) & (table.method == method)]
             cells.append(f"<td>{np.average(part.error, weights=part.trays):.0f}</td>")
         assert f'<th scope="row">{label}</th> ' + " ".join(cells) in page
+    assert f"nobody had eaten from, it was {five_weighed('canteen-late-full'):.0f} grams off with 5 weighed" in page
+
+
+def five_weighed(name):
+    part = pd.read_csv(ROOT / "results" / f"{name}.csv.gz").query("weighed == 5 and method == 'both'")
+    return np.average(part.error, weights=part.trays)
+
+
+def test_the_readme_compares_the_first_version_with_the_scores_of_this_one():
+    readme = (ROOT / "README.md").read_text()
+    for label, first, name in (("Canteen, leftovers", 34, "canteen-late"), ("Canteen, full trays", 86, "canteen-late-full"),
+                               ("Indonesian dishes, leftovers", 26, "lefood"), ("Indonesian dishes, full", 51, "lefood-full")):
+        assert f"| {label} | {first} | {five_weighed(name):.0f} |" in readme
 
 
 def test_the_answers_the_website_is_checked_against_are_up_to_date(empty):

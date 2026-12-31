@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { centre, describe, estimate, nextToWeigh, spreadOut } from "../../web/adapt.js";
+import { estimate, nextToWeigh, read, spreadOut } from "../../web/adapt.js";
 
 const models = JSON.parse(readFileSync(new URL("../../web/models.json", import.meta.url)));
 const SIZE = models[0].describe.norm.scale.length;
@@ -21,10 +21,7 @@ const photos = (count, seed = 7) => {
   const roll = dice(seed);
   return Array.from({ length: count }, () => photo(roll));
 };
-const pointsOf = (list) => {
-  const patches = centre(list, SIZE);
-  return models.map((model) => patches.map((one) => describe(model.describe, one)));
-};
+const pointsOf = (list) => read(models, list, SIZE);
 const makeSense = (found) => {
   for (const { grams, spread } of found) {
     assert.ok(Number.isFinite(grams) && grams >= 0, `${grams} g`);

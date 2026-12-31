@@ -1,6 +1,6 @@
 // The page: open photos of trays, estimate what is left on them, learn from the ones weighed.
 
-import { centre, describe, estimate, nextToWeigh } from "./adapt.js";
+import { estimate, nextToWeigh, read } from "./adapt.js";
 import { asCsv, couldNotOpen } from "./words.js";
 
 const HEIGHT = 336;
@@ -8,7 +8,8 @@ const WIDTH = 448;
 const MOST = 60;
 const REACH = 1.2816; // 8 times in 10 the truth should be this many spreads away or less
 const $ = (id) => document.getElementById(id);
-const state = { models: null, trays: [], points: null, waiting: new Map(), next: 0, worker: null, batch: 0 };
+const state = { models: null, trays: [], photos: null, onScale: null, suggested: null, waiting: new Map(),
+  asked: 0, worker: null, batch: 0 };
 
 function make(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -59,7 +60,7 @@ function askWorker(pixels) {
       state.worker = null;
     };
   }
-  const id = state.next++;
+  const id = state.asked++;
   return new Promise((resolve, reject) => {
     state.waiting.set(id, { resolve, reject });
     state.worker.postMessage({ id, pixels, height: HEIGHT, width: WIDTH }, [pixels.buffer]);
@@ -67,7 +68,14 @@ function askWorker(pixels) {
 }
 
 function showLoading(share) {
-  if (share < 1) $("status").textContent = `Getting the image model, ${Math.round(share * 100)}%`;
+  if (share === 1) return;
+  $("status").textContent = `Getting the image model, ${Math.round(share * 100)}%`;
+  fillRim(share);
+}
+
+/** The rim of the plate shows how far the reading is. */
+function fillRim(share) {
+  $("drop").style.setProperty("--done", share);
 }
 
 /** `files` are { name, blob, grams }. Replaces what was open, unless nothing can be read. */
@@ -79,9 +87,9 @@ async function open(files) {
   const trays = [];
   const failed = [];
   let stopped = false;
-  $("choose").textContent = "Choose other photos";
   for (const [i, { name, blob, grams }] of chosen.entries()) {
-    $("status").textContent = `Reading ${name}, photo ${i + 1} of ${chosen.length}`;
+    $("status").textContent = `Reading photo ${i + 1} of ${chosen.length}`;
+    fillRim(i / chosen.length);
     const bitmap = await createImageBitmap(blob).catch(() => null);
     if (batch !== state.batch) return;
     if (!bitmap) {
@@ -97,6 +105,7 @@ async function open(files) {
     }
     trays.push({ name, blob, ...answer, known: grams, grams: null });
   }
+  fillRim(0);
   if (trays.length) replaceTrays(trays);
   const count = trays.length === 1 ? "1 photo" : `${trays.length} photos`;
   $("status").textContent = trays.length ? `${count} read` : "";
@@ -111,15 +120,17 @@ async function open(files) {
 function replaceTrays(trays) {
   for (const tray of state.trays) URL.revokeObjectURL(tray.url);
   $("trays").replaceChildren();
-  const patches = centre(trays.map((tray) => tray.patches), trays[0].size);
-  state.points = state.models.map((model) =>
-    patches.map((photo) => describe(model.describe, photo)));
+  state.photos = read(state.models, trays.map((tray) => tray.patches), trays[0].size);
   state.trays = trays;
   for (const tray of trays) {
     tray.url = URL.createObjectURL(tray.blob);
-    addCard(tray);
+    layOnTable(tray);
   }
+  state.onScale = trays[0];
   update();
+  putOnScale(trays[state.suggested]);
+  $("choose").textContent = "Choose other photos";
+  document.body.classList.add("open"); // the first tray makes room for the others
 }
 
 function showMessage(text) {
@@ -128,54 +139,92 @@ function showMessage(text) {
 
 // the trays
 
-function addCard(tray) {
-  const input = make("input", { type: "number", min: "0", max: "5000", step: "any", inputmode: "decimal",
-    "aria-label": `Grams weighed for ${tray.name}`, placeholder: "grams" });
-  input.addEventListener("input", () => {
-    const grams = input.value.trim() === "" ? null : Number(input.value);
-    const wrong = !input.checkValidity() || (grams !== null && !(grams >= 0));
-    input.setAttribute("aria-invalid", String(wrong));
-    tray.grams = wrong ? null : grams;
-    update();
-  });
-  tray.input = input;
-  tray.says = make("p", { class: "says" });
-  tray.card = make("li", { class: "tray" },
+/** A small picture of the tray with its estimate. Pressing it puts the tray on the scale. */
+function layOnTable(tray) {
+  tray.says = make("span", { class: "grams" });
+  tray.range = make("span", { class: "range" });
+  tray.bar = make("i");
+  tray.button = make("button", { type: "button" },
     make("img", { src: tray.url, alt: "", loading: "lazy" }),
-    make("p", { class: "name", title: tray.name }, tray.name),
-    tray.says,
-    make("label", { class: "weigh" }, "Weighed ", input));
-  if (tray.known !== undefined) {
-    const button = make("button", { type: "button", class: "link" }, "put it on the scale");
-    button.addEventListener("click", () => {
-      input.value = tray.known;
-      input.dispatchEvent(new Event("input"));
-    });
-    tray.card.append(button);
+    make("span", { class: "name", title: tray.name }, tray.name),
+    tray.says, tray.range,
+    make("span", { class: "bar", "aria-hidden": "true" }, tray.bar));
+  tray.button.addEventListener("click", () => {
+    putOnScale(tray);
+    $("station").scrollIntoView({ block: "nearest" });
+    if (matchMedia("(hover: hover)").matches) $("grams").focus({ preventScroll: true });
+  });
+  $("trays").append(make("li", {}, tray.button));
+}
+
+function putOnScale(tray) {
+  state.onScale.button.removeAttribute("aria-current");
+  tray.button.setAttribute("aria-current", "true");
+  state.onScale = tray;
+  $("photo").src = tray.url;
+  $("name").textContent = tray.name;
+  $("grams").value = tray.grams ?? "";
+  $("grams").required = tray.known === undefined;
+  $("grams").removeAttribute("aria-invalid");
+  showScale();
+}
+
+function showScale() {
+  const tray = state.onScale;
+  const camera = `${whole(tray.camera)} g`;
+  $("says").textContent = tray.grams === null
+    ? `The camera says ${camera}.`
+    : `The camera said ${camera} before you weighed it.`;
+  const canFill = tray.grams === null && tray.known !== undefined;
+  $("go").textContent = canFill ? "Put it on the scale"
+    : state.suggested === null ? "Everything is weighed" : "Weigh the next one";
+}
+
+function type() {
+  const input = $("grams");
+  const grams = input.value.trim() === "" ? null : Number(input.value);
+  const wrong = input.validity.badInput || (grams !== null && !(grams >= 0 && grams <= 5000));
+  input.setAttribute("aria-invalid", String(wrong));
+  state.onScale.grams = wrong ? null : grams;
+  update();
+}
+
+/** The one button: the sample brings its own weights, and after that it goes on to the next tray. */
+function go() {
+  const tray = state.onScale;
+  if (tray.grams === null && tray.known !== undefined) {
+    $("grams").value = tray.known;
+    type();
+  } else if (state.suggested !== null) {
+    putOnScale(state.trays[state.suggested]);
+    if (state.onScale.known === undefined) $("grams").focus({ preventScroll: true });
   }
-  $("trays").append(tray.card);
 }
 
 const whole = (value) => Math.round(value).toLocaleString("en");
 
 function update() {
-  const { trays, models, points } = state;
+  const { trays, models, photos } = state;
   const weighed = trays.flatMap(({ grams }, index) => (grams === null ? [] : [{ index, grams }]));
-  const found = estimate(models, points, weighed);
-  const next = nextToWeigh(models, points, weighed);
+  const found = estimate(models, photos, weighed);
+  state.suggested = nextToWeigh(models, photos, weighed);
+  const ranges = trays.map((tray, i) => {
+    if (tray.grams !== null) return [tray.grams, tray.grams, tray.grams];
+    const { grams, spread } = found[i];
+    tray.camera = grams;
+    return [Math.max(0, grams - REACH * spread), grams, grams + REACH * spread];
+  });
+  const most = Math.max(1, ...ranges.map(([, , high]) => high));
   let sum = 0;
   trays.forEach((tray, i) => {
-    const { grams, spread } = found[i];
+    const [low, grams, high] = ranges[i];
     const known = tray.grams !== null;
-    sum += known ? tray.grams : grams;
-    tray.card.classList.toggle("known", known);
-    tray.card.classList.toggle("next", i === next && trays.length > 1);
-    if (known) tray.says.replaceChildren(make("strong", {}, `${whole(tray.grams)} g`), " weighed");
-    else {
-      const low = Math.max(0, grams - REACH * spread);
-      tray.says.replaceChildren(make("strong", {}, `${whole(grams)} g`),
-        ` likely ${whole(low)} to ${whole(grams + REACH * spread)}`);
-    }
+    sum += grams;
+    tray.button.classList.toggle("known", known);
+    tray.says.textContent = `${whole(grams)} g`;
+    tray.range.textContent = known ? "weighed" : `likely ${whole(low)} to ${whole(high)}`;
+    tray.bar.style.setProperty("--from", `${(98 * low) / most}%`);
+    tray.bar.style.setProperty("--to", `${(100 * high) / most}%`);
   });
   $("total").textContent = `${whole(sum)} g`;
   const count = weighed.length;
@@ -183,11 +232,12 @@ function update() {
     `left on ${trays.length === 1 ? "1 tray" : `${trays.length} trays`}, ` +
     (count ? `${count} of them weighed` : "none of them weighed yet");
   for (const part of document.querySelectorAll("[data-needs-photos]")) part.hidden = false;
+  showScale();
 }
 
 function save() {
   const weighed = state.trays.flatMap(({ grams }, index) => (grams === null ? [] : [{ index, grams }]));
-  const found = estimate(state.models, state.points, weighed);
+  const found = estimate(state.models, state.photos, weighed);
   const rows = [["photo", "grams", "low", "high", "weighed"]];
   state.trays.forEach((tray, i) => {
     const { grams, spread } = found[i];
@@ -253,6 +303,11 @@ async function start() {
   });
   $("use-sample").addEventListener("click", openSample);
   $("save").addEventListener("click", save);
+  $("grams").addEventListener("input", type);
+  $("station").addEventListener("submit", (event) => {
+    event.preventDefault();
+    go();
+  });
   acceptDrops();
   try {
     const response = await fetch("models.json");

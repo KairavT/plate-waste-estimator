@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from score import RESULTS
 
-from plate_waste_estimator.adapt import UNIT, Closed
+from plate_waste_estimator.adapt import UNIT, Closed, looks
 from plate_waste_estimator.pick import light_to_heavy
 
 FILE = RESULTS.parent / "tests" / "site" / "expected.json"
@@ -23,6 +23,7 @@ def as_json(model):
     return {
         **{name: numbers(getattr(model, name)) for name in ("usual", "varies", "noise")},
         "belief": model.belief,
+        "own": dict(zip(("size", "bend", "level"), model.own)),
         "describe": {"norm": {"scale": numbers(norm.weight), "shift": numbers(norm.bias)},
                      "first": layer(first), "second": layer(second)},
     }
@@ -43,8 +44,11 @@ def main():
         photos = (torch.randn(count, 9, 6, dtype=torch.float64) * 3 + 2).round(decimals=6)
         grams = torch.rand(known, dtype=torch.float64).mul(400).round()
         with torch.inference_mode():
-            points = [model.points(photos - photos.mean((0, 1))) for model in models]
-            pairs = [m.adapt(p[:known], grams / UNIT, p) for m, p in zip(models, points)]
+            ready = photos - photos.mean((0, 1))
+            points = [model.points(ready) for model in models]
+            look = looks(ready.mean(1))
+            pairs = [m.adapt(p[:known], grams / UNIT, p, (look[:known], look))
+                     for m, p in zip(models, points)]
             means = torch.stack([mean for mean, _ in pairs])
             variance = torch.stack([s**2 for _, s in pairs]).mean(0) + means.var(0, correction=0)
             first = torch.stack([m.adapt(p[:0], grams[:0], p)[0] for m, p in zip(models, points)])

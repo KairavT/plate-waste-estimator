@@ -17,61 +17,85 @@
     <script type="module" src="app.js"></script>
   </head>
   <body>
-    <header>
-      <h1>Weigh a few trays, let the camera do the rest</h1>
-      <p class="lead">
-        For dining halls, canteens and hospitals that want to know how much food comes back. Add
-        photos of returned trays, type in what a few of them weigh, and the estimates for the others
-        adjust to your plates, your food and your camera. Your photos stay in this browser.
-      </p>
-    </header>
-
     <main>
-      <noscript><p class="message">This page needs JavaScript to read the photos.</p></noscript>
-
-      <form class="entry" id="entry" inert>
-        <div class="drop" id="drop">
-          <h2>Your photos</h2>
-          <p class="hint" id="hint">
-            One tray per photo, taken from above, all from about the same height. Up to 60. The first
-            time, the page also downloads the image model, about 30 MB.
+      <form class="tray yellow" id="entry" inert>
+        <div class="words">
+          <h1>How much food came back?</h1>
+          <p class="lead">
+            Photograph the returned trays and weigh a few of them. The page works out the grams left on
+            all the others, and gets closer as you weigh more.
           </p>
-          <label class="button main">
-            <span id="choose">Choose photos</span>
-            <input type="file" id="file" accept="image/*" multiple aria-describedby="hint message" />
-          </label>
-          <span class="or">or drop them here</span>
-          <p id="status" aria-live="polite"></p>
-          <p class="message" id="message" role="alert"></p>
+          <p class="hint" id="hint">
+            One tray per photo, taken from above, all from about the same height. Up to 60 at once.
+            Your photos stay in this browser. The first time, it also downloads the image model, about
+            25 MB.
+          </p>
+          <noscript><p class="message">This page needs JavaScript to read the photos.</p></noscript>
         </div>
-        <p class="hint">
-          No photos at hand?
-          <button type="button" class="link" id="use-sample">Try the sample</button>
-        </p>
+
+        <div class="setting">
+          <svg class="fork" viewBox="0 0 40 300" aria-hidden="true">
+            <path d="M5 4v72c0 18 8 26 11 30l-3 176a7 7 0 0 0 14 0l-3-176c3-4 11-12 11-30V4h-5v66h-5V4h-4v66h-4V4h-4v66h-3V4z" />
+          </svg>
+          <div class="plate" id="drop">
+            <label class="button">
+              <span id="choose">Choose photos</span>
+              <input type="file" id="file" accept="image/*" multiple aria-describedby="hint message" />
+            </label>
+            <span class="or">or drop them on the plate</span>
+            <button type="button" class="link" id="use-sample">Try 12 sample trays</button>
+            <p id="status" aria-live="polite"></p>
+          </div>
+          <svg class="knife" viewBox="0 0 40 300" aria-hidden="true">
+            <path d="M12 4c14 14 18 60 16 142h-3l3 136a7 7 0 0 1-15 0z" />
+          </svg>
+        </div>
+        <p class="message" id="message" role="alert"></p>
       </form>
 
-      <section class="result" aria-label="Food left" data-needs-photos hidden>
-        <div class="scale" aria-live="polite">
+      <section class="bench" aria-label="Food left" data-needs-photos hidden>
+        <div class="sum" aria-live="polite">
           <p id="total"></p>
           <p id="basis"></p>
         </div>
-        <p class="hint">
-          Weigh the food, not the plate. The outlined tray is only a suggestion.
-          Each range should hold the true weight about 8 times in 10.
-        </p>
-        <ul id="trays" class="trays"></ul>
-        <button type="button" id="save">Save as CSV</button>
+
+        <form class="station" id="station">
+          <img id="photo" alt="" />
+          <div class="scale">
+            <div aria-live="polite">
+              <h2 id="name"></h2>
+              <p id="says"></p>
+            </div>
+            <label for="grams">Grams on the scale, without the plate</label>
+            <div class="reading">
+              <input id="grams" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="0" autocomplete="off" />
+              <span aria-hidden="true">g</span>
+            </div>
+            <button class="button" id="go"></button>
+          </div>
+        </form>
+
+        <div class="wall">
+          <ul id="trays"></ul>
+          <div class="under">
+            <p>
+              Pick any tray to weigh it. Each bar is the range that should hold the true weight about 8
+              times in 10.
+            </p>
+            <button type="button" class="button" id="save">Save as CSV</button>
+          </div>
+        </div>
       </section>
 
-      <section class="finding">
-        <h2>How good are the estimates?</h2>
-        <p>
-          It depends on the place. The model behind this page practised on 200 made-up dining halls
-          and was then tested in two real kitchens. In an Italian canteen, weighing 5 trays was worth
-          weighing 23 without it (likely 16 to 35). On single Indonesian dishes it did worse than a
-          simple model that knew only that kitchen's own dishes.
-        </p>
-        <div class="wide">
+      <div class="pair">
+        <section class="tray blue">
+          <h2>How good are the estimates?</h2>
+          <p>
+            It depends on the place. The model behind this page practised on 300 made-up dining halls
+            and was then tested in two real kitchens. In an Italian canteen, weighing 5 trays was worth
+            weighing 23 without it (likely 14 to 39). On single Indonesian dishes it did worse than a
+            simple model that knew only that kitchen's own dishes.
+          </p>
           <table>
             <thead>
               <tr>
@@ -84,7 +108,7 @@
               <tr>
                 <th scope="row">This page's model</th>
                 <td>34</td>
-                <td>26</td>
+                <td>25</td>
               </tr>
               <tr>
                 <th scope="row">Only the kitchen's own trays</th>
@@ -98,19 +122,19 @@
               </tr>
             </tbody>
           </table>
-        </div>
-      </section>
+        </section>
 
-      <section class="limits">
-        <h2>Before you rely on it</h2>
-        <ul>
-          <li>Weigh at least 5 trays. Before that, the ranges are too wide to be useful.</li>
-          <li>It is made for leftovers. On trays nobody had eaten from, it lost to simpler methods.</li>
-          <li>Add many trays at once. What all photos share, the room and the plates, is taken off first.</li>
-          <li>Sums over many trays are safer than the estimate for any single one.</li>
-          <li>Keep the camera in the same place. A new place needs new weighings.</li>
-        </ul>
-      </section>
+        <section class="tray red">
+          <h2>Before you rely on it</h2>
+          <ul>
+            <li>Weigh at least 5 trays. Before that, the ranges are too wide to be useful.</li>
+            <li>Full trays are harder. On canteen trays nobody had eaten from, it was 61 grams off with 5 weighed.</li>
+            <li>Add many trays at once. What all photos share, the room and the plates, is taken off first.</li>
+            <li>Sums over many trays are safer than the estimate for any single one.</li>
+            <li>Keep the camera in the same place. A new place needs new weighings.</li>
+          </ul>
+        </section>
+      </div>
     </main>
 
     <footer>
@@ -118,7 +142,9 @@
         Sample photos: <a href="https://doi.org/10.3390/app16115465">FLIC</a>, trays from an Italian
         canteen, CC BY 4.0, made smaller. Image model:
         <a href="https://github.com/facebookresearch/dinov2">DINOv2</a>, Apache 2.0, with its weights
-        rounded. It runs on <a href="ort/LICENSE">ONNX Runtime</a>.
+        rounded. It practised with food from
+        <a href="https://github.com/google-research-datasets/Nutrition5k">Nutrition5k</a>, CC BY 4.0,
+        and runs on <a href="ort/LICENSE">ONNX Runtime</a>.
       </p>
     </footer>
   </body>
