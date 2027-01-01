@@ -12,72 +12,63 @@
       name="description"
       content="Photograph returned trays, weigh a few of them, and get the grams of food left on all of them."
     />
+    <meta name="theme-color" content="#0b0b0c" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
     <main>
-      <form id="entry" inert>
-        <p class="name">Plate Waste Estimator</p>
-        <h1>How much food came back?</h1>
-        <p class="lead">
-          Photograph the returned trays and weigh a few of them. The page works out the grams left on
-          all the others, and gets closer as you weigh more.
-        </p>
-        <div id="drop">
-          <label class="button">
-            <span id="choose">Choose photos</span>
-            <input type="file" id="file" accept="image/*" multiple aria-describedby="hint message" />
-          </label>
-          <button type="button" class="quiet" id="use-sample">Try 12 sample trays</button>
-          <span class="or">or drop your photos here</span>
-          <p id="status" aria-live="polite"></p>
-          <div class="done" id="done" aria-hidden="true" hidden></div>
-        </div>
-        <p class="hint" id="hint">
-          One tray per photo, taken from above, all from about the same height. Up to 60 at once. Your
-          photos stay in this browser. The first time, it also downloads the image model, about 25 MB.
-        </p>
-        <noscript><p class="message">This page needs JavaScript to read the photos.</p></noscript>
-        <p class="message" id="message" role="alert"></p>
-      </form>
+      <div class="screen">
+        <form id="entry" inert>
+          <p class="name">Plate Waste Estimator</p>
+          <div id="drop">
+            <h1>Drop in photos of returned trays to see how much food is left on them</h1>
+            <label class="button">
+              <span id="choose">Choose photos</span>
+              <input type="file" id="file" accept="image/*" multiple aria-describedby="hint message" />
+            </label>
+            <button type="button" class="plain" id="use-sample">Try 12 sample trays</button>
+            <p id="status" aria-live="polite"></p>
+          </div>
+          <button type="button" class="plain" id="save" data-needs-photos hidden>Save as CSV</button>
+          <a class="plain" href="#about">How good is it?</a>
+          <p id="hint">
+            One tray per photo, from above, all from about the same height. Up to 60 at once. Your photos
+            stay in this browser. The first time, it also downloads the image model, about 25 MB.
+          </p>
+          <noscript><p class="message">This page needs JavaScript to read the photos.</p></noscript>
+          <p class="message" id="message" role="alert"></p>
+          <div id="done" aria-hidden="true" hidden></div>
+        </form>
 
-      <section class="bench" aria-label="Food left" data-needs-photos hidden>
-        <div class="sum">
-          <div aria-live="polite">
+        <section class="bench" aria-label="Food left" data-needs-photos hidden>
+          <div class="sum" aria-live="polite">
             <p id="total"></p>
             <p id="basis"></p>
           </div>
-          <button type="button" class="quiet" id="save">Save as CSV</button>
-        </div>
-
-        <form class="station" id="station">
           <img id="photo" alt="" />
-          <div aria-live="polite">
-            <h2 id="name"></h2>
-            <p id="says"></p>
-          </div>
-          <label for="grams">Weight of the food, without the plate</label>
-          <div class="reading">
-            <div>
-              <input id="grams" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="0" autocomplete="off" />
-              <span aria-hidden="true">g</span>
+          <form id="station">
+            <div class="says" aria-live="polite">
+              <p id="says"></p>
+              <p id="detail"></p>
+              <p id="name"></p>
             </div>
+            <div class="weight" data-own-trays>
+              <label for="grams">Weight without the plate</label>
+              <div>
+                <input id="grams" type="number" required min="0" max="5000" step="any" inputmode="decimal" placeholder="0" autocomplete="off" />
+                <span aria-hidden="true">g</span>
+              </div>
+            </div>
+            <button type="button" class="plain" id="empty" data-own-trays>It's empty</button>
             <button class="button" id="go"></button>
-          </div>
-        </form>
+          </form>
+          <ul id="trays" aria-label="All trays"></ul>
+        </section>
+      </div>
 
-        <div class="list">
-          <ul id="trays"></ul>
-          <p>
-            Pick any tray to weigh it. The dot is the estimate, and the bar around it should hold the
-            true weight about 8 times in 10.
-          </p>
-        </div>
-      </section>
-
-      <div class="about">
+      <div class="about" id="about">
         <section>
           <h2>How good are the estimates?</h2>
           <p>
@@ -123,9 +114,10 @@
           <h2>Before you rely on it</h2>
           <ul>
             <li><strong>Weigh at least 5 trays.</strong> Before that, the ranges are too wide to be useful.</li>
+            <li><strong>Mark a few empty ones.</strong> It takes dirty bowls and wrappers for food until you show it some, and that needs no scale.</li>
             <li><strong>Full trays are harder.</strong> On canteen trays nobody had eaten from, it was 61 grams off with 5 weighed.</li>
             <li><strong>Soup fools it.</strong> A deep bowl weighs more than it seems to from above.</li>
-            <li><strong>Ranges can be too narrow.</strong> They should hold 8 times in 10. In Kazakhstan they held only 6 to 7 times.</li>
+            <li><strong>Ranges can be too narrow.</strong> The likely range should hold 8 times in 10. In Kazakhstan it held only 6 to 7 times.</li>
             <li><strong>Trust the total most.</strong> Sums over many trays are safer than the estimate for any single one.</li>
             <li><strong>Keep the camera where it is.</strong> A new place needs new weighings, and many photos at once work best.</li>
           </ul>

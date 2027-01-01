@@ -104,7 +104,7 @@ async function open(files) {
       stopped = true; // the other photos need the same model
       break;
     }
-    trays.push({ name, blob, ...answer, known: grams, grams: null });
+    trays.push({ name, blob, ...answer, known: grams, grams: null, empty: false });
   }
   showDone(null);
   if (trays.length) replaceTrays(trays);
@@ -131,7 +131,7 @@ function replaceTrays(trays) {
   update();
   pick(trays[state.suggested]);
   $("choose").textContent = "Other photos";
-  document.body.classList.add("open"); // the start of the page shrinks to a bar
+  document.body.classList.add("open"); // the start of the page shrinks to a menu
 }
 
 function showMessage(text) {
@@ -140,19 +140,16 @@ function showMessage(text) {
 
 // the trays
 
-/** A row with the tray's photo and estimate. Pressing it picks the tray for weighing. */
+/** A frame in the strip with the tray's photo and grams. Pressing it shows the tray large. */
 function addToList(tray) {
   tray.says = make("span", { class: "grams" });
-  tray.range = make("span", { class: "range" });
-  tray.bar = make("span", { class: "bar", "aria-hidden": "true" }, make("i"));
-  tray.button = make("button", { type: "button" },
-    make("img", { src: tray.url, alt: "", loading: "lazy" }),
-    make("span", { class: "file", title: tray.name }, tray.name),
-    tray.says, tray.range, tray.bar);
+  tray.range = make("span", { class: "unseen" });
+  tray.button = make("button", { type: "button", title: tray.name },
+    make("img", { src: tray.url, alt: "" }),
+    make("span", { class: "unseen" }, tray.name), tray.says, tray.range);
   tray.button.addEventListener("click", () => {
     pick(tray);
-    $("station").scrollIntoView({ block: "nearest" });
-    if (matchMedia("(hover: hover)").matches) $("grams").focus({ preventScroll: true });
+    if (tray.known === undefined && matchMedia("(hover: hover)").matches) $("grams").focus({ preventScroll: true });
   });
   $("trays").append(make("li", {}, tray.button));
 }
@@ -162,22 +159,39 @@ function pick(tray) {
   tray.button.setAttribute("aria-current", "true");
   state.picked = tray;
   $("photo").src = tray.url;
-  $("name").textContent = tray.name;
+  $("name").textContent = $("name").title = tray.name;
+  const [strip, frame] = [$("trays"), tray.button.parentElement];
+  strip.scrollTo({ left: frame.offsetLeft - (strip.clientWidth - frame.clientWidth) / 2 });
   $("grams").value = tray.grams ?? "";
-  $("grams").required = tray.known === undefined;
+  const ours = tray.known !== undefined; // sample trays were weighed long ago, so nothing to type
+  for (const part of document.querySelectorAll("[data-own-trays]")) part.hidden = ours;
+  $("grams").disabled = ours;
   $("grams").removeAttribute("aria-invalid");
   showPicked();
 }
 
 function showPicked() {
   const tray = state.picked;
-  const camera = `${whole(tray.camera)} g`;
-  $("says").textContent = tray.grams === null
-    ? `The camera says ${camera}.`
-    : `The camera said ${camera} before you weighed it.`;
-  const canFill = tray.grams === null && tray.known !== undefined;
-  $("go").textContent = canFill ? "Use its real weight"
+  const ours = tray.known !== undefined;
+  const open = tray.grams === null;
+  $("says").textContent = tray.empty ? "Empty" : `${whole(open ? tray.camera : tray.grams)} g`;
+  $("detail").textContent = open ? `likely ${whole(tray.low)} to ${whole(tray.high)} g`
+    : `${ours ? "real weight, the" : "the"} camera said ${whole(tray.camera)} g`;
+  $("station").classList.toggle("known", !open);
+  $("empty").hidden = ours || !open;
+  $("go").textContent = ours && open ? "Show its real weight"
     : state.suggested === null ? "All weighed" : "Next tray";
+}
+
+/** Anyone can see that a tray is empty, and it teaches the model what leftovers do not look like. */
+function markEmpty() {
+  const tray = state.picked;
+  tray.grams = 0;
+  tray.empty = true;
+  $("grams").value = 0;
+  $("grams").removeAttribute("aria-invalid");
+  update();
+  $("go").focus({ preventScroll: true }); // the button that was pressed is gone
 }
 
 function type() {
@@ -186,15 +200,16 @@ function type() {
   const wrong = input.validity.badInput || (grams !== null && !(grams >= 0 && grams <= 5000));
   input.setAttribute("aria-invalid", String(wrong));
   state.picked.grams = wrong ? null : grams;
+  state.picked.empty = false;
   update();
 }
 
-/** The one button: the sample brings its own weights, and after that it goes on to the next tray. */
+/** The one button: it shows what a sample tray really weighed, and then goes on to the next tray. */
 function go() {
   const tray = state.picked;
   if (tray.grams === null && tray.known !== undefined) {
-    $("grams").value = tray.known;
-    type();
+    tray.grams = tray.known;
+    update();
   } else if (state.suggested !== null) {
     pick(state.trays[state.suggested]);
     if (state.picked.known === undefined) $("grams").focus({ preventScroll: true });
@@ -208,30 +223,24 @@ function update() {
   const weighed = trays.flatMap(({ grams }, index) => (grams === null ? [] : [{ index, grams }]));
   const found = estimate(models, photos, weighed);
   state.suggested = nextToWeigh(models, photos, weighed);
-  const ranges = trays.map((tray, i) => {
-    if (tray.grams !== null) return [tray.grams, tray.grams, tray.grams];
-    const { grams, spread } = found[i];
-    tray.camera = grams;
-    return [Math.max(0, grams - REACH * spread), grams, grams + REACH * spread];
-  });
-  const most = Math.max(1, ...ranges.map(([, , high]) => high));
   let sum = 0;
   trays.forEach((tray, i) => {
-    const [low, grams, high] = ranges[i];
     const known = tray.grams !== null;
-    sum += grams;
-    tray.button.classList.toggle("known", known);
-    tray.says.textContent = `${whole(grams)} g`;
-    tray.range.textContent = known ? "weighed" : `likely ${whole(low)} to ${whole(high)}`;
-    for (const [name, value] of [["--from", low], ["--at", grams], ["--to", high]]) {
-      tray.bar.style.setProperty(name, `${(100 * value) / most}%`);
+    if (!known) { // what it said last before the weighing stays, to compare
+      const { grams, spread } = found[i];
+      Object.assign(tray, { camera: grams, low: Math.max(0, grams - REACH * spread), high: grams + REACH * spread });
     }
+    sum += known ? tray.grams : tray.camera;
+    tray.button.classList.toggle("known", known);
+    tray.says.textContent = `${whole(known ? tray.grams : tray.camera)} g`;
+    tray.range.textContent = tray.empty ? "marked empty" : known ? "weighed"
+      : `likely ${whole(tray.low)} to ${whole(tray.high)}`;
   });
   $("total").textContent = `${whole(sum)} g`;
   const count = weighed.length;
   $("basis").textContent =
     `left on ${trays.length === 1 ? "1 tray" : `${trays.length} trays`}, ` +
-    (count ? `${count} of them weighed` : "none of them weighed yet");
+    (count ? `${count} ${trays.some((tray) => tray.empty) ? "weighed or empty" : "weighed"}` : "none weighed yet");
   for (const part of document.querySelectorAll("[data-needs-photos]")) part.hidden = false;
   showPicked();
 }
@@ -243,7 +252,7 @@ function save() {
   state.trays.forEach((tray, i) => {
     const { grams, spread } = found[i];
     const row = tray.grams !== null
-      ? [tray.grams, tray.grams, tray.grams, "yes"]
+      ? [tray.grams, tray.grams, tray.grams, tray.empty ? "marked empty" : "yes"]
       : [grams, Math.max(0, grams - REACH * spread), grams + REACH * spread].map(Math.round).concat("no");
     rows.push([tray.name, ...row]);
   });
@@ -278,7 +287,7 @@ function openPicked(files) {
 
 function acceptDrops() {
   const hasFile = (event) => event.dataTransfer?.types.includes("Files");
-  const highlight = (on) => $("drop").classList.toggle("over", on);
+  const highlight = (on) => document.body.classList.toggle("over", on);
   addEventListener("dragover", (event) => {
     if (!hasFile(event)) return;
     event.preventDefault();
@@ -305,6 +314,7 @@ async function start() {
   $("use-sample").addEventListener("click", openSample);
   $("save").addEventListener("click", save);
   $("grams").addEventListener("input", type);
+  $("empty").addEventListener("click", markEmpty);
   $("station").addEventListener("submit", (event) => {
     event.preventDefault();
     go();
