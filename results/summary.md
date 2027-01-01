@@ -250,3 +250,62 @@
    +36.8 g closer than one factor (+33.7 to +40.0)
    +11.9 g closer than fine-tuned (+10.2 to +13.5)
     +0.4 g closer than own trays only (+0.1 to +0.8)
+
+## fpb-full
+
+| Trays weighed | 0 | 1 | 3 | 5 | 12 | 20 | 50 |
+|---|---|---|---|---|---|---|---|
+| Same guess | 462 | 328 | 295 | 286 | 260 | 252 | 243 |
+| No weighing | 344 | 344 | 344 | 344 | 344 | 344 | 344 |
+| One factor | 344 | 241 | 209 | 203 | 193 | 191 | 190 |
+| Fine-tuned | 344 | 273 | 236 | 236 | 217 | 212 | 208 |
+| Own trays only | 462 | 328 | 260 | 237 | 208 | 192 | 177 |
+| Practice only | 344 | 223 | 212 | 208 | 195 | 195 | 192 |
+| Transformer | 342 | 253 | 216 | 212 | 200 | 198 | 196 |
+| **Practice and own trays** | 344 | 224 | 206 | 204 | 188 | 185 | 176 |
+
+| Trays weighed | 0 | 1 | 3 | 5 | 12 | 20 | 50 |
+|---|---|---|---|---|---|---|---|
+| **Practice and own trays** | 66% | 66% | 64% | 65% | 69% | 70% | 70% |
+
+0 weighed are worth 1 of its own trays (1 to 2)
+    +0.0 g closer than practice only (+0.0 to +0.0)
+    +0.0 g closer than one factor (+0.0 to +0.0)
+    +0.0 g closer than fine-tuned (+0.0 to +0.0)
+  +118.1 g closer than own trays only (+91.0 to +147.8)
+
+1 weighed are worth 7 of its own trays (4 to 15)
+    -0.8 g closer than practice only (-5.1 to +4.0)
+   +17.2 g closer than one factor (+0.4 to +32.9)
+   +49.0 g closer than fine-tuned (+23.9 to +77.0)
+  +104.1 g closer than own trays only (+75.2 to +124.3)
+
+3 weighed are worth 13 of its own trays (6 to 25)
+    +5.9 g closer than practice only (+2.1 to +9.8)
+    +3.2 g closer than one factor (-2.3 to +8.5)
+   +30.4 g closer than fine-tuned (+4.8 to +59.2)
+   +54.3 g closer than own trays only (+28.7 to +72.3)
+
+5 weighed are worth 14 of its own trays (6 to 29)
+    +4.0 g closer than practice only (-2.2 to +9.8)
+    -1.2 g closer than one factor (-8.0 to +6.0)
+   +32.0 g closer than fine-tuned (+2.0 to +66.6)
+   +32.8 g closer than own trays only (+6.3 to +54.2)
+
+12 weighed are worth 24 of its own trays (8 to inf)
+    +6.7 g closer than practice only (-0.8 to +14.1)
+    +4.4 g closer than one factor (-9.9 to +20.2)
+   +28.8 g closer than fine-tuned (-1.9 to +64.6)
+   +19.2 g closer than own trays only (-8.8 to +43.5)
+
+20 weighed are worth 28 of its own trays (9 to inf)
+   +10.8 g closer than practice only (+1.4 to +19.5)
+    +6.5 g closer than one factor (-9.9 to +25.1)
+   +27.3 g closer than fine-tuned (-0.7 to +60.5)
+    +7.4 g closer than own trays only (-20.3 to +31.7)
+
+50 weighed are worth inf of its own trays (13 to inf)
+   +15.5 g closer than practice only (+5.4 to +25.8)
+   +13.6 g closer than one factor (-6.2 to +35.1)
+   +31.5 g closer than fine-tuned (+2.3 to +64.5)
+    +0.8 g closer than own trays only (-27.5 to +22.8)

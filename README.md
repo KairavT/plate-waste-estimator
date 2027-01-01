@@ -2,11 +2,11 @@
 
 How many returned trays does a dining hall have to weigh before a camera can tell how much food is left on the others, and can practice in other halls cut that number?
 
-It did in one of two real kitchens. In an Italian canteen, 5 weighed trays with a model that had practised on 300 made-up dining halls were worth 23 weighed trays without it (95 percent interval 14 to 39). On Indonesian dishes from a second place it was no help: from the second weighing on, a simple model that knew only that kitchen's own dishes was better.
+It did in two of the three places I tested. In an Italian canteen, 5 weighed trays with a model that had practised on 300 made-up dining halls were worth 23 weighed trays without it (95 percent interval 14 to 39). On Indonesian dishes from a second place it was no help: from the second weighing on, a simple model that knew only that kitchen's own dishes was better. On full set meals from a lab in Kazakhstan, which I tested only after the model was finished, 5 weighed trays were worth 14, but the estimates were still 204 g off per tray.
 
 **[plate-waste-estimator.vercel.app](https://plate-waste-estimator.vercel.app)** does it in the browser: add photos of trays, type in what a few of them weigh, and the estimates for the others adjust.
 
-![Grams off per tray against the number of trays weighed, in both kitchens](figures/trays-weighed.png)
+![Grams off per tray against the number of trays weighed, in the canteen and on the Indonesian dishes](figures/trays-weighed.png)
 
 ## How It Works
 
@@ -42,7 +42,7 @@ Every learned method is the average of three copies trained from different start
 
 Grams off per tray, on average. Lower is better. The weighed trays and the guessed trays never come from the same day in the canteen. The Indonesian set has no dates, so there they are only different dishes. Each number averages 100 random choices of trays (40 for the Indonesian set).
 
-These are the canteen's last 11 days and the whole Indonesian set. They are less unseen than they should be. A first version was scored on them, and those scores showed that it learned too little from a hall's own trays and did badly with full ones. The version here was then built and set on other photos (the early canteen days, Nutrition5k plates kept out of the practice, and the made-up halls) and scored on these sets once. A third kitchen would be a fairer test.
+These are the canteen's last 11 days and the whole Indonesian set. They are less unseen than they should be. A first version was scored on them, and those scores showed that it learned too little from a hall's own trays and did badly with full ones. The version here was then built and set on other photos (the early canteen days, Nutrition5k plates kept out of the practice, and the made-up halls) and scored on these sets once. The fairer test is the [third kitchen](#a-third-kitchen) below.
 
 | Grams off, 5 weighed | First version | This version |
 |---|---|---|
@@ -115,9 +115,35 @@ The same trays before anyone ate. In the canteen the model is 10.4 g closer than
 | Transformer | 90 | 82 | 60 | 59 | 57 | 57 | 57 |
 | **Practice and own trays** | 100 | 78 | 41 | 32 | 22 | 18 | 14 |
 
-### Why It Helps in One Place Only
+### A Third Kitchen
 
-I have not tested the reasons. One seems likely: the Indonesian plates hold one dish each, and the same dishes turn up among the weighed and the guessed ones, so a few weighings already say what a plate of rice looks like. There is little left for practice to add, and what it adds comes from one American cafeteria.
+Both kitchens above had been scored before this version was built, so I looked for one that had not. The [Food Portion Benchmark](https://huggingface.co/datasets/issai/Food_Portion_Benchmark) has set meals on trays, photographed in a lab in Kazakhstan on 12 dates. These rules were written down before any method saw the photos:
+
+- One photo from above for each tray of the validation part. Nobody had eaten from them, so this tests full trays only.
+- The grams are those of the food. Drinks are not counted, as in the other sets.
+- A tray is left out if a food on it has no weight, or if the labels of the two cameras above it disagree about the food.
+- The model and all settings stay as they were. Weighed and guessed trays are from different dates, with 100 random choices, scored once.
+
+The rules leave 207 of 235 trays, with 557 g of food on average.
+
+| Trays weighed | 0 | 1 | 3 | 5 | 12 | 20 | 50 |
+|---|---|---|---|---|---|---|---|
+| Same guess | 462 | 328 | 295 | 286 | 260 | 252 | 243 |
+| No weighing | 344 | 344 | 344 | 344 | 344 | 344 | 344 |
+| One factor | 344 | 241 | 209 | 203 | 193 | 191 | 190 |
+| Fine-tuned | 344 | 273 | 236 | 236 | 217 | 212 | 208 |
+| Own trays only | 462 | 328 | 260 | 237 | 208 | 192 | 177 |
+| Practice only | 344 | 223 | 212 | 208 | 195 | 195 | 192 |
+| Transformer | 342 | 253 | 216 | 212 | 200 | 198 | 196 |
+| **Practice and own trays** | 344 | 224 | 206 | 204 | 188 | 185 | 176 |
+
+With 5 weighed, the model is 32.8 g closer than this kitchen's own trays alone (6.3 to 54.2), and 5 weighed trays are worth 14 without it (6 to 29). The first version was 223 g off, so this one is 18.7 g closer (4.8 to 35.2). It is no better than one factor here, except with a single tray weighed.
+
+It is still far off, by more than a third of the food on a tray. It misses heavy trays most: nine of the 12 worst misses have a bowl of soup on them, which weighs much more than it seems to from above.
+
+### Where It Helps
+
+It helped in the canteen and in the third kitchen, and not on the Indonesian dishes. One reason seems likely, though I have not tested it. The Indonesian plates hold one dish each, and the same dishes turn up among the weighed and the guessed ones, so a few weighings already say what a plate of rice looks like. There is little left for practice to add. The third kitchen is the opposite: 86 of its 87 foods were served on one date only, so the trays to guess hold food that was never weighed.
 
 ### Ranges
 
@@ -129,8 +155,9 @@ How often the 80 percent range held the true weight:
 | Canteen, full trays | 98% | 92% | 90% | 87% | 83% | 80% | 77% |
 | Indonesian dishes, leftovers | 100% | 97% | 95% | 94% | 91% | 90% | 87% |
 | Indonesian dishes, full | 100% | 85% | 89% | 91% | 93% | 93% | 90% |
+| Third kitchen, full | 66% | 66% | 64% | 65% | 69% | 70% | 70% |
 
-They are wider than they need to be, most of all after few weighings, and a little too narrow for the canteen's full trays from 30 weighed on. With nothing weighed they are so wide that they say little, which is right: at that point the model is off by 118 g on the Indonesian leftovers.
+In the first two kitchens they are wider than they need to be, most of all after few weighings, and a little too narrow for the canteen's full trays from 30 weighed on. In the third they are too narrow throughout: the truth is outside about 1 time in 3 instead of 1 in 5. With nothing weighed they are so wide that they say little, which is right: at that point the model is off by 118 g on the Indonesian leftovers.
 
 ### Which Trays to Weigh
 
@@ -152,7 +179,7 @@ This was tried with the practised part alone, without step 4. Weighing the tray 
 
 ## Limits
 
-- Two kitchens are few, and both have been scored twice. The canteen is also the one the model was designed on, only on later days.
+- Three places are few. Two of them have been scored twice, and the canteen is also the one the model was designed on, only on later days. The third has no leftovers, only full trays in a lab.
 - The intervals come from redrawing whole days. They do not cover how much another canteen would differ.
 - The made-up halls serve food from one American cafeteria on plain round plates. Bowls, soups and wrapped food are missing from the practice.
 
@@ -171,6 +198,7 @@ npx vercel deploy web --prod --project plate-waste-estimator
 | [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k), 3,261 overhead photos | Food for the made-up halls | CC BY 4.0 |
 | [FLIC](https://doi.org/10.3390/app16115465), 401 trays from an Italian canteen, before and after eating | First 11 days for design, last 11 for the final score | CC BY 4.0 |
 | [LeFood-Set](https://data.mendeley.com/datasets/cchsk79jkt), 524 Indonesian dishes, before and after eating | Final score only | CC BY 4.0 |
+| [Food Portion Benchmark](https://huggingface.co/datasets/issai/Food_Portion_Benchmark), 235 set meals from Kazakhstan, seen from above | Final score only, never for training or on the website | CC BY-NC 4.0, not for commercial use |
 
 ## Run It
 
@@ -186,9 +214,10 @@ uv run python scripts/mix.py
 uv run python scripts/tune.py
 uv run python scripts/score.py canteen-late canteen-late-full --draws 100
 uv run python scripts/score.py lefood lefood-full --draws 40
+uv run python scripts/score.py fpb-full --draws 100
 uv run python scripts/pick_trays.py canteen-late canteen-late-full --draws 100
 uv run python scripts/pick_trays.py lefood lefood-full --draws 40
-uv run python scripts/summarize.py both canteen-late canteen-late-full lefood lefood-full
+uv run python scripts/summarize.py both canteen-late canteen-late-full lefood lefood-full fpb-full
 uv run python scripts/build_site.py
 ```
 

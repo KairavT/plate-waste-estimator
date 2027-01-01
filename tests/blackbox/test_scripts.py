@@ -14,7 +14,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = sorted(path.name for path in (ROOT / "scripts").glob("*.py"))
-FINAL = ("canteen-late", "canteen-late-full", "lefood", "lefood-full")
+PICKED = ("canteen-late", "canteen-late-full", "lefood", "lefood-full")
+FINAL = (*PICKED, "fpb-full")
 
 
 def script(root, name, *arguments):
@@ -45,8 +46,8 @@ WRONG = [
     ("train.py", ["nonsense"], "the models are blind-0"),
     ("tune.py", ["harder"], "unrecognized"),
     ("expect.py", ["more"], "unrecognized"),
-    ("read_canteens.py", ["nowhere"], "the sets are flic and lefood"),
-    ("download.py", ["nowhere"], "the sets are nutrition5k and flic"),
+    ("read_canteens.py", ["nowhere"], "the sets are flic, lefood, fpb"),
+    ("download.py", ["nowhere"], "the sets are nutrition5k, flic, fpb"),
     ("download.py", ["--lefood-zip", "missing.zip"], "missing.zip is not a zip file"),
     ("summarize.py", ["best", "lefood"], "invalid choice"),
     ("mix.py", ["--draws", "many"], "invalid int"),
@@ -136,18 +137,34 @@ def test_the_readme_says_what_the_scores_say(rebuilt):
         assert f"{gap} g closer than {words} ({near} to {far})" in readme
 
 
+def test_the_third_kitchen_is_reported_as_it_was_scored(rebuilt):
+    readme = (ROOT / "README.md").read_text()
+    page = " ".join((ROOT / "web" / "index.html").read_text().split())
+    third = rebuilt[rebuilt.index("## fpb-full") :]
+    five = third[third.index("5 weighed are worth") :].splitlines()
+    worth, low, high = re.findall(r"(\d+) of its own trays \((\d+) to (\d+)\)", five[0])[0]
+    assert f"5 weighed trays are worth {worth} without it ({low} to {high})" in readme
+    assert f"5 trays were worth {worth} (likely {low} to {high})" in page
+    gap, near, far = re.findall(r"[+-](\d+\.\d)", next(line for line in five if "own trays only" in line))
+    assert f"{gap} g closer than this kitchen's own trays alone ({near} to {far})" in readme
+    off = f"{five_weighed('fpb-full'):.0f}"
+    assert f"still {off} g off per tray" in readme and f"still {off} grams off per tray" in page
+    held = next(line for line in third.splitlines() if "%" in line).split("|", 2)[2]
+    assert f"| Third kitchen, full |{held}" in readme
+
+
 def test_the_readme_table_on_choosing_trays_matches():
     readme = (ROOT / "README.md").read_text()
     rows = {"as they come": "Trays as they come", "fullest first": "Fullest first",
             "light to heavy": "A middle, a light, a heavy one, and so on",
             "most telling": "The one that should narrow the ranges most"}
     found = {}
-    for name in FINAL:
+    for name in PICKED:
         table = pd.read_csv(ROOT / "results" / f"{name}-picking.csv.gz").query("weighed == 5")
         sums = (table.error * table.trays).groupby(table.method).sum()
         found[name] = sums / table.groupby("method").trays.sum()
     for way, words in rows.items():
-        assert f"| {words} | " + " | ".join(f"{found[k][way]:.0f}" for k in FINAL) + " |" in readme
+        assert f"| {words} | " + " | ".join(f"{found[k][way]:.0f}" for k in PICKED) + " |" in readme
 
 
 def test_the_website_says_what_the_scores_say(rebuilt):
