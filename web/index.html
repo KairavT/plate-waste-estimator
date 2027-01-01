@@ -18,56 +18,49 @@
   </head>
   <body>
     <main>
-      <form class="tray yellow" id="entry" inert>
-        <div class="words">
-          <h1>How much food came back?</h1>
-          <p class="lead">
-            Photograph the returned trays and weigh a few of them. The page works out the grams left on
-            all the others, and gets closer as you weigh more.
-          </p>
-          <p class="hint" id="hint">
-            One tray per photo, taken from above, all from about the same height. Up to 60 at once.
-            Your photos stay in this browser. The first time, it also downloads the image model, about
-            25 MB.
-          </p>
-          <noscript><p class="message">This page needs JavaScript to read the photos.</p></noscript>
+      <form id="entry" inert>
+        <p class="name">Plate Waste Estimator</p>
+        <h1>How much food came back?</h1>
+        <p class="lead">
+          Photograph the returned trays and weigh a few of them. The page works out the grams left on
+          all the others, and gets closer as you weigh more.
+        </p>
+        <div id="drop">
+          <label class="button">
+            <span id="choose">Choose photos</span>
+            <input type="file" id="file" accept="image/*" multiple aria-describedby="hint message" />
+          </label>
+          <button type="button" class="quiet" id="use-sample">Try 12 sample trays</button>
+          <span class="or">or drop your photos here</span>
+          <p id="status" aria-live="polite"></p>
+          <div class="done" id="done" aria-hidden="true" hidden></div>
         </div>
-
-        <div class="setting">
-          <svg class="fork" viewBox="0 0 40 300" aria-hidden="true">
-            <path d="M5 4v72c0 18 8 26 11 30l-3 176a7 7 0 0 0 14 0l-3-176c3-4 11-12 11-30V4h-5v66h-5V4h-4v66h-4V4h-4v66h-3V4z" />
-          </svg>
-          <div class="plate" id="drop">
-            <label class="button">
-              <span id="choose">Choose photos</span>
-              <input type="file" id="file" accept="image/*" multiple aria-describedby="hint message" />
-            </label>
-            <span class="or">or drop them on the plate</span>
-            <button type="button" class="link" id="use-sample">Try 12 sample trays</button>
-            <p id="status" aria-live="polite"></p>
-          </div>
-          <svg class="knife" viewBox="0 0 40 300" aria-hidden="true">
-            <path d="M12 4c14 14 18 60 16 142h-3l3 136a7 7 0 0 1-15 0z" />
-          </svg>
-        </div>
+        <p class="hint" id="hint">
+          One tray per photo, taken from above, all from about the same height. Up to 60 at once. Your
+          photos stay in this browser. The first time, it also downloads the image model, about 25 MB.
+        </p>
+        <noscript><p class="message">This page needs JavaScript to read the photos.</p></noscript>
         <p class="message" id="message" role="alert"></p>
       </form>
 
       <section class="bench" aria-label="Food left" data-needs-photos hidden>
-        <div class="sum" aria-live="polite">
-          <p id="total"></p>
-          <p id="basis"></p>
+        <div class="sum">
+          <div aria-live="polite">
+            <p id="total"></p>
+            <p id="basis"></p>
+          </div>
+          <button type="button" class="quiet" id="save">Save as CSV</button>
         </div>
 
         <form class="station" id="station">
           <img id="photo" alt="" />
-          <div class="scale">
-            <div aria-live="polite">
-              <h2 id="name"></h2>
-              <p id="says"></p>
-            </div>
-            <label for="grams">Grams on the scale, without the plate</label>
-            <div class="reading">
+          <div aria-live="polite">
+            <h2 id="name"></h2>
+            <p id="says"></p>
+          </div>
+          <label for="grams">Weight of the food, without the plate</label>
+          <div class="reading">
+            <div>
               <input id="grams" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="0" autocomplete="off" />
               <span aria-hidden="true">g</span>
             </div>
@@ -75,34 +68,32 @@
           </div>
         </form>
 
-        <div class="wall">
+        <div class="list">
           <ul id="trays"></ul>
-          <div class="under">
-            <p>
-              Pick any tray to weigh it. Each bar is the range that should hold the true weight about 8
-              times in 10.
-            </p>
-            <button type="button" class="button" id="save">Save as CSV</button>
-          </div>
+          <p>
+            Pick any tray to weigh it. The dot is the estimate, and the bar around it should hold the
+            true weight about 8 times in 10.
+          </p>
         </div>
       </section>
 
-      <div class="pair">
-        <section class="tray blue">
+      <div class="about">
+        <section>
           <h2>How good are the estimates?</h2>
           <p>
-            It depends on the place. The model behind this page practised on 300 made-up dining halls
-            and was then tested on real food from three places. In an Italian canteen, weighing 5 trays was worth
-            weighing 23 without it (likely 14 to 39). On single Indonesian dishes it did worse than a
-            simple model that knew only that kitchen's own dishes. On full set meals from Kazakhstan, 5
-            trays were worth 14 (likely 6 to 29), though it was still 204 grams off per tray.
+            It depends on the place. The model practised on 300 made-up dining halls and was then tested
+            on real food from three places. In an Italian canteen, weighing 5 trays was worth weighing 23
+            without it (likely 14 to 39). On full set meals from Kazakhstan, 5 trays were worth 14
+            (likely 6 to 29). On single Indonesian dishes it did worse than a simple model that knew only
+            that kitchen's own dishes.
           </p>
           <table>
             <thead>
               <tr>
                 <th scope="col">Grams off per tray, 5 weighed</th>
-                <th scope="col">Canteen</th>
+                <th scope="col">Italian canteen</th>
                 <th scope="col">Indonesian dishes</th>
+                <th scope="col">Full set meals</th>
               </tr>
             </thead>
             <tbody>
@@ -110,31 +101,33 @@
                 <th scope="row">This page's model</th>
                 <td>34</td>
                 <td>25</td>
+                <td>204</td>
               </tr>
               <tr>
                 <th scope="row">Only the kitchen's own trays</th>
                 <td>44</td>
                 <td>22</td>
+                <td>237</td>
               </tr>
               <tr>
                 <th scope="row">The same guess for every tray</th>
                 <td>54</td>
                 <td>30</td>
+                <td>286</td>
               </tr>
             </tbody>
           </table>
         </section>
 
-        <section class="tray red">
+        <section>
           <h2>Before you rely on it</h2>
           <ul>
-            <li>Weigh at least 5 trays. Before that, the ranges are too wide to be useful.</li>
-            <li>Full trays are harder. On canteen trays nobody had eaten from, it was 61 grams off with 5 weighed.</li>
-            <li>Soup fools it. A deep bowl weighs more than it seems to from above.</li>
-            <li>The likely range should hold 8 times in 10. In Kazakhstan it held only 6 to 7 times.</li>
-            <li>Add many trays at once. What all photos share, the room and the plates, is taken off first.</li>
-            <li>Sums over many trays are safer than the estimate for any single one.</li>
-            <li>Keep the camera in the same place. A new place needs new weighings.</li>
+            <li><strong>Weigh at least 5 trays.</strong> Before that, the ranges are too wide to be useful.</li>
+            <li><strong>Full trays are harder.</strong> On canteen trays nobody had eaten from, it was 61 grams off with 5 weighed.</li>
+            <li><strong>Soup fools it.</strong> A deep bowl weighs more than it seems to from above.</li>
+            <li><strong>Ranges can be too narrow.</strong> They should hold 8 times in 10. In Kazakhstan they held only 6 to 7 times.</li>
+            <li><strong>Trust the total most.</strong> Sums over many trays are safer than the estimate for any single one.</li>
+            <li><strong>Keep the camera where it is.</strong> A new place needs new weighings, and many photos at once work best.</li>
           </ul>
         </section>
       </div>

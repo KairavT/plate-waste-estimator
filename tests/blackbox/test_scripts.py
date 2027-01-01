@@ -147,8 +147,7 @@ def test_the_third_kitchen_is_reported_as_it_was_scored(rebuilt):
     assert f"5 trays were worth {worth} (likely {low} to {high})" in page
     gap, near, far = re.findall(r"[+-](\d+\.\d)", next(line for line in five if "own trays only" in line))
     assert f"{gap} g closer than this kitchen's own trays alone ({near} to {far})" in readme
-    off = f"{five_weighed('fpb-full'):.0f}"
-    assert f"still {off} g off per tray" in readme and f"still {off} grams off per tray" in page
+    assert f"still {five_weighed('fpb-full'):.0f} g off per tray" in readme
     held = next(line for line in third.splitlines() if "%" in line).split("|", 2)[2]
     assert f"| Third kitchen, full |{held}" in readme
 
@@ -174,7 +173,7 @@ def test_the_website_says_what_the_scores_say(rebuilt):
     for label, method in (("This page's model", "both"), ("Only the kitchen's own trays", "own trays only"),
                           ("The same guess for every tray", "same guess")):
         cells = []
-        for name in ("canteen-late", "lefood"):
+        for name in ("canteen-late", "lefood", "fpb-full"):
             table = pd.read_csv(ROOT / "results" / f"{name}.csv.gz")
             part = table[(table.weighed == 5) & (table.method == method)]
             cells.append(f"<td>{np.average(part.error, weights=part.trays):.0f}</td>")
