@@ -174,6 +174,7 @@ This was tried with the practised part alone, without step 4. Weighing the tray 
 
 - **The transformer.** With the same practice it was slightly better than the closed form on the made-up halls and on full canteen trays, but worse on leftovers in both real kitchens and much worse on full Indonesian dishes (59 g off instead of 34 at 5 weighed). There and on the canteen's leftovers, its 80 percent ranges held only 46 to 59 percent of the time once anything was weighed.
 - **More real plates in the practice.** With 200 halls of real plates in place of 100, plates from the same camera came out better still, and the early canteen days a little worse. It seems to start learning the camera.
+- **Dirtier practice trays.** The model takes sauce in empty bowls, wrappers and cutlery for food: with 5 weighed trays it guesses 30 g for canteen trays that hold 8 g. Practice trays with all three, 200 halls of them, changed next to nothing on the early canteen days (41.6 g off instead of 42.0, and still 30 g for those trays). With the trays of all other days weighed it is 32 g off, close to the 29 g of food outlined by hand, so what is missing is examples from the kitchen itself.
 - **A larger model.** In an early comparison, twice the size and twice the practice did slightly better on the made-up halls and no better in the canteen. The limit seems to be how real the practice is, not the size of the model.
 - **Estimates without any weighing.** On the canteen's leftovers an early version was only 38 g off with nothing weighed, which looked like a result. The same version read full trays as 142 g when they held 374. It had guessed the level and got lucky once.
 
@@ -185,7 +186,7 @@ This was tried with the practised part alone, without step 4. Weighing the tray 
 
 ## Website
 
-The page in `web/` uses this model. The photos never leave the browser. It is static files only, with no server, database or key. The live site is on Vercel, and this updates it once `scripts/build_site.py` has run:
+The page in `web/` uses this model. It also lets people mark a tray as empty, which counts as 0 g and needs no scale. Next to 5 weighed trays, 2 marked ones brought the error from 32.0 to 30.2 g on the later canteen days and from 24.6 to 23.4 g on the Indonesian dishes, but made it 2 to 3 g worse on trays with more than 120 g. The empty trays were picked by their real weight here (5 g or less), where people would go by eye. The photos never leave the browser. It is static files only, with no server, database or key. The live site is on Vercel, and this updates it once `scripts/build_site.py` has run:
 
 ```bash
 npx vercel deploy web --prod --project plate-waste-estimator
